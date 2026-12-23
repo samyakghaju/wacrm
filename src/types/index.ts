@@ -96,6 +96,16 @@ export interface AccountInvitation {
   accepted_by_user_id: string | null;
 }
 
+export const LEAD_STATUSES = [
+  'new',
+  'contacted',
+  'interested',
+  'not_now',
+  'bought',
+  'lost',
+] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
 export interface Contact {
   id: string;
   user_id: string;
@@ -121,6 +131,13 @@ export interface Contact {
   avatar_url?: string;
   created_at: string;
   updated_at: string;
+  /** Lead tracking (migration 061), kept up to date by the database. */
+  lead_status?: LeadStatus;
+  awaiting_reply_since?: string | null;
+  next_follow_up_at?: string | null;
+  ad_source_id?: string | null;
+  ad_headline?: string | null;
+  ad_source_url?: string | null;
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
@@ -201,7 +218,7 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType = 'conversation_assigned' | 'follow_ups_due';
 
 export interface Notification {
   id: string;

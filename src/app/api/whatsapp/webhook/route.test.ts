@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   dispatchInboundToAiReply: vi.fn(),
   dispatchWebhookEvent: vi.fn(),
   applyMessageStatus: vi.fn(),
+  sendPush: vi.fn(),
   state: {
     // Result the message upsert's .select() resolves to. A genuine insert
     // returns the row; a replayed delivery conflicts and returns [].
@@ -159,6 +160,8 @@ vi.mock('@supabase/supabase-js', () => ({
               h.state.contactUpdates.push(patch)
               return {
                 eq: () => ({
+                  // saveAdReferral: update().eq().is()
+                  is: () => Promise.resolve({ error: null }),
                   select: () => ({
                     maybeSingle: () =>
                       Promise.resolve({ data: null, error: null }),
@@ -270,6 +273,7 @@ vi.mock('@/lib/flows/engine', () => ({
 vi.mock('@/lib/ai/auto-reply', () => ({
   dispatchInboundToAiReply: h.dispatchInboundToAiReply,
 }))
+vi.mock('@/lib/push/send', () => ({ sendPush: h.sendPush }))
 vi.mock('@/lib/webhooks/deliver', () => ({
   dispatchWebhookEvent: h.dispatchWebhookEvent,
 }))
@@ -1227,5 +1231,31 @@ describe('inbound webhook: first_inbound_message fires once', () => {
     h.state.messageUpsertResult = []
     await runWebhook()
     expect(h.state.firstInboundClaims).toBe(0)
+  })
+})
+
+describe('inbound webhook: lead tracking', () => {
+  const FROM_AD = {
+    ...TEXT_MESSAGE,
+    referral: { source_id: '1202', source_type: 'ad', source_url: 'https://fb.me/a', headline: 'Trading course' },
+  }
+
+  it('remembers the ad and alerts the team', async () => {
+    await runWebhook(FROM_AD)
+    expect(h.state.contactUpdates).toContainEqual(
+      expect.objectContaining({ ad_source_id: '1202', ad_headline: 'Trading course' }),
+    )
+    expect(h.sendPush).toHaveBeenCalledWith('acc-1', {
+      title: 'Ada',
+      body: 'hello',
+      url: '/inbox?c=conv-1',
+      tag: 'conv-1',
+    })
+  })
+
+  it('does not alert twice when Meta sends the same message again', async () => {
+    h.state.messageUpsertResult = []
+    await runWebhook(FROM_AD)
+    expect(h.sendPush).not.toHaveBeenCalled()
   })
 })

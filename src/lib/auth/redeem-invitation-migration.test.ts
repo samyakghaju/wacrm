@@ -14,6 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Which devices want alerts. The CRM saves it again on the next visit.
+  "push_subscriptions",
 ]);
 
 function accountScopedTables(): Set<string> {

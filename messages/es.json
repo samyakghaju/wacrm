@@ -41,7 +41,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "followUps": "Contactar hoy"
   },
   "Header": {
     "dashboard": "Panel",
@@ -58,7 +59,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "followUps": "Contactar hoy"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"
@@ -2362,7 +2364,9 @@
     "retry": "Reintentar",
     "emptyTitle": "Aún no hay notificaciones",
     "emptyDesc": "Verás una alerta aquí cuando alguien te asigne una conversación.",
-    "unread": "Sin leer"
+    "unread": "Sin leer",
+    "followUpsTitle": "Personas para contactar hoy",
+    "followUpsBody": "{count, plural, one {# persona necesita} other {# personas necesitan}} una respuesta o seguimiento hoy."
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -2982,6 +2986,54 @@
       "submitFailed": "Error al enviar la plantilla.",
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
+    }
+  },
+  "FollowUps": {
+    "title": "Contactar hoy",
+    "description": "Quién te está esperando y cuándo contactar al resto.",
+    "replyNow": "Responder ahora",
+    "dueToday": "Seguimiento de hoy",
+    "upcoming": "Próximos",
+    "ads": "Leads por anuncio",
+    "replyNowEmpty": "Nadie espera respuesta.",
+    "dueTodayEmpty": "No quedan seguimientos para hoy.",
+    "upcomingEmpty": "Aún no hay nada planificado.",
+    "waitingSince": "Esperando {time}",
+    "dueOn": "Contactar el {date}",
+    "overdue": "Era para el {date}",
+    "fromAd": "Del anuncio: {ad}",
+    "unnamedAd": "Anuncio {id}",
+    "openChat": "Abrir chat",
+    "contacted": "Ya lo contacté",
+    "call": "Llamar a {name}",
+    "status": "Estado",
+    "nextContact": "Próximo contacto",
+    "setDate": "Fijar fecha",
+    "pickDate": "Elige la fecha que te dio",
+    "noDate": "Sin planificar",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar tus leads.",
+    "retry": "Reintentar",
+    "showingFirst": "Se muestran los primeros {count}. Atiéndelos para ver más.",
+    "adColumn": "Anuncio",
+    "leadsColumn": "Leads",
+    "interestedColumn": "Interesados",
+    "boughtColumn": "Compraron",
+    "alertsOn": "Alertas activadas",
+    "alertsOff": "Activar alertas en el teléfono",
+    "alertsFailed": "No se pudieron activar las alertas.",
+    "alertsBlocked": "Las alertas están bloqueadas. Permite las notificaciones de este sitio en tu navegador.",
+    "alertsNotSetUp": "Las alertas aún no están configuradas en el servidor.",
+    "alertsIphone": "En iPhone, toca Compartir y luego Añadir a pantalla de inicio, y abre el CRM desde ahí para activar las alertas.",
+    "testTitle": "Alertas activadas",
+    "testBody": "Aquí te avisaremos de mensajes nuevos y seguimientos.",
+    "statuses": {
+      "new": "Nuevo",
+      "contacted": "Contactado",
+      "interested": "Interesado",
+      "not_now": "Ahora no",
+      "bought": "Compró",
+      "lost": "Perdido"
     }
   }
 }

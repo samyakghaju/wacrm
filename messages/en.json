@@ -41,7 +41,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "followUps": "Contact today"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -58,7 +59,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "followUps": "Contact today"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -2362,7 +2364,9 @@
     "retry": "Retry",
     "emptyTitle": "No notifications yet",
     "emptyDesc": "You'll see an alert here when someone assigns you a conversation.",
-    "unread": "Unread"
+    "unread": "Unread",
+    "followUpsTitle": "People to contact today",
+    "followUpsBody": "{count, plural, one {# person needs} other {# people need}} a reply or follow-up today."
   },
   "Agents": {
     "title": "AI Agents",
@@ -2982,6 +2986,54 @@
       "submitFailed": "Failed to submit template.",
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
+    }
+  },
+  "FollowUps": {
+    "title": "Contact today",
+    "description": "Everyone who is waiting for you, and when to contact the rest.",
+    "replyNow": "Reply now",
+    "dueToday": "Follow up today",
+    "upcoming": "Coming up",
+    "ads": "Leads by ad",
+    "replyNowEmpty": "Nobody is waiting for a reply.",
+    "dueTodayEmpty": "No follow-ups left today.",
+    "upcomingEmpty": "Nothing planned yet.",
+    "waitingSince": "Waiting {time}",
+    "dueOn": "Contact on {date}",
+    "overdue": "Was due {date}",
+    "fromAd": "From ad: {ad}",
+    "unnamedAd": "Ad {id}",
+    "openChat": "Open chat",
+    "contacted": "I contacted them",
+    "call": "Call {name}",
+    "status": "Status",
+    "nextContact": "Next contact",
+    "setDate": "Set date",
+    "pickDate": "Pick the date they gave you",
+    "noDate": "Not planned",
+    "saveFailed": "Could not save. Please try again.",
+    "loadFailed": "Could not load your leads.",
+    "retry": "Retry",
+    "showingFirst": "Showing the first {count}. Handle these to see more.",
+    "adColumn": "Ad",
+    "leadsColumn": "Leads",
+    "interestedColumn": "Interested",
+    "boughtColumn": "Bought",
+    "alertsOn": "Phone alerts on",
+    "alertsOff": "Turn on phone alerts",
+    "alertsFailed": "Could not turn on alerts.",
+    "alertsBlocked": "Alerts are blocked. Allow notifications for this site in your browser settings.",
+    "alertsNotSetUp": "Alerts are not set up on the server yet.",
+    "alertsIphone": "On iPhone, tap Share, then Add to Home Screen, and open the CRM from there to turn on alerts.",
+    "testTitle": "Alerts are on",
+    "testBody": "You will hear about new messages and follow-ups here.",
+    "statuses": {
+      "new": "New",
+      "contacted": "Contacted",
+      "interested": "Interested",
+      "not_now": "Not now",
+      "bought": "Bought",
+      "lost": "Lost"
     }
   }
 }
