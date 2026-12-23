@@ -7,6 +7,13 @@ export function notificationText(
   names: { actor?: string | null; contact?: string | null },
   t: Translate
 ): { title: string; body: string | undefined } {
+  if (notification.type === 'follow_ups_due') {
+    // The database stores only the number of people as the body.
+    return {
+      title: t('followUpsTitle'),
+      body: t('followUpsBody', { count: Number(notification.body) || 0 }),
+    };
+  }
   if (notification.type !== 'conversation_assigned') {
     return { title: notification.title, body: notification.body };
   }

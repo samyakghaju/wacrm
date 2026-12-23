@@ -34,6 +34,7 @@ import { format } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
+import { LeadPanel } from "@/components/leads/lead-panel";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 
 interface ContactSidebarProps {
@@ -222,6 +223,8 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               </div>
             )}
           </div>
+
+          <LeadPanel key={contact.id} contactId={contact.id} />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

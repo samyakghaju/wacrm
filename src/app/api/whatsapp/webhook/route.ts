@@ -4,7 +4,10 @@ import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
+import { adReferralPatch, type AdReferral } from '@/lib/leads/ad-referral'
+import { sendPush } from '@/lib/push/send'
 import {
+  contactHandle,
   hasUsableIdentity,
   identityDisplayName,
   resolveInboundIdentity,
@@ -96,6 +99,8 @@ interface WhatsAppMessage {
    * payload and mirrors the label into it).
    */
   button?: { text?: string; payload?: string }
+  /** Set on the message a customer sends from a Click-to-WhatsApp ad. */
+  referral?: AdReferral
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
   /**
@@ -589,6 +594,26 @@ async function handleReaction(
   }
 }
 
+/**
+ * Remember which ad brought this contact. The first ad wins, so a later
+ * tap on another ad does not take the credit. A failure is only logged:
+ * the customer's message matters more than where it came from.
+ */
+async function saveAdReferral(
+  referral: AdReferral | undefined,
+  contactId: string,
+  receivedAt: string
+) {
+  const patch = adReferralPatch(referral, receivedAt)
+  if (!patch) return
+  const { error } = await supabaseAdmin()
+    .from('contacts')
+    .update(patch)
+    .eq('id', contactId)
+    .is('ad_source_id', null)
+  if (error) console.error('[webhook] saving ad source failed:', error.message)
+}
+
 async function processMessage(
   message: WhatsAppMessage,
   contact: WaContactPayload | undefined,
@@ -772,6 +797,8 @@ async function processMessage(
     return
   }
 
+  await saveAdReferral(message.referral, contactRecord.id, receivedAt)
+
   const isFirstInboundMessage = await claimFirstInboundMessage(
     supabaseAdmin(),
     conversation,
@@ -802,6 +829,15 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(supabaseAdmin(), conversation)
+
+  // Tell the team's phones. Never throws, and does nothing until alerts
+  // are set up. Same tag as the in-browser alert, so one replaces the other.
+  await sendPush(accountId, {
+    title: contactRecord.name || contactHandle(contactRecord),
+    body: (contentText || `[${message.type}]`).slice(0, 160),
+    url: `/inbox?c=${conversation.id}`,
+    tag: conversation.id,
+  })
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate

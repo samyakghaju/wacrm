@@ -41,7 +41,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "followUps": "오늘 연락할 사람"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -58,7 +59,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "followUps": "오늘 연락할 사람"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -2362,7 +2364,9 @@
     "retry": "다시 시도",
     "emptyTitle": "아직 알림이 없습니다",
     "emptyDesc": "누군가 대화를 배정하면 여기에 알림이 표시됩니다.",
-    "unread": "읽지 않음"
+    "unread": "읽지 않음",
+    "followUpsTitle": "오늘 연락할 사람",
+    "followUpsBody": "오늘 {count, plural, other {#명}}에게 답장이나 후속 연락이 필요합니다."
   },
   "Agents": {
     "title": "AI 에이전트",
@@ -2982,6 +2986,54 @@
       "submitFailed": "템플릿을 제출하지 못했습니다.",
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
+    }
+  },
+  "FollowUps": {
+    "title": "오늘 연락할 사람",
+    "description": "답장을 기다리는 사람과 다음 연락 일정을 확인하세요.",
+    "replyNow": "지금 답장",
+    "dueToday": "오늘 후속 연락",
+    "upcoming": "예정",
+    "ads": "광고별 리드",
+    "replyNowEmpty": "답장을 기다리는 사람이 없습니다.",
+    "dueTodayEmpty": "오늘 남은 후속 연락이 없습니다.",
+    "upcomingEmpty": "아직 예정된 연락이 없습니다.",
+    "waitingSince": "{time}째 대기 중",
+    "dueOn": "{date} 연락 예정",
+    "overdue": "{date} 예정이었음",
+    "fromAd": "광고: {ad}",
+    "unnamedAd": "광고 {id}",
+    "openChat": "채팅 열기",
+    "contacted": "연락함",
+    "call": "{name}에게 전화",
+    "status": "상태",
+    "nextContact": "다음 연락",
+    "setDate": "날짜 설정",
+    "pickDate": "고객이 알려준 날짜를 선택하세요",
+    "noDate": "예정 없음",
+    "saveFailed": "저장하지 못했습니다. 다시 시도해 주세요.",
+    "loadFailed": "리드를 불러오지 못했습니다.",
+    "retry": "다시 시도",
+    "showingFirst": "처음 {count}명만 표시합니다. 처리하면 다음 사람이 표시됩니다.",
+    "adColumn": "광고",
+    "leadsColumn": "리드",
+    "interestedColumn": "관심 있음",
+    "boughtColumn": "구매",
+    "alertsOn": "휴대폰 알림 켜짐",
+    "alertsOff": "휴대폰 알림 켜기",
+    "alertsFailed": "알림을 켜지 못했습니다.",
+    "alertsBlocked": "알림이 차단되었습니다. 브라우저 설정에서 이 사이트의 알림을 허용하세요.",
+    "alertsNotSetUp": "서버에 알림이 아직 설정되지 않았습니다.",
+    "alertsIphone": "iPhone에서는 공유를 누르고 홈 화면에 추가한 뒤, 홈 화면에서 CRM을 열어 알림을 켜세요.",
+    "testTitle": "알림이 켜졌습니다",
+    "testBody": "새 메시지와 후속 연락을 여기로 알려드립니다.",
+    "statuses": {
+      "new": "신규",
+      "contacted": "연락함",
+      "interested": "관심 있음",
+      "not_now": "나중에",
+      "bought": "구매",
+      "lost": "이탈"
     }
   }
 }
