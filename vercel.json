@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
   "git": { "deploymentEnabled": { "lead-follow-ups": false } },
   "crons": [{ "path": "/api/follow-ups/daily", "schedule": "15 5 * * 1-5" }]
 }
