@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { buildHandoffSummary, GREETING_REPLY, smallTalk } from './handoff'
+import { GREETING_REPLY, HOLDING_REPLY, smallTalk } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -13,6 +13,11 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { getT } from '@/lib/i18n/translate'
+import { sendPush } from '@/lib/push/send'
+import type { ChatMessage } from './types'
+
+const t = getT('Handoff')
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -156,44 +161,27 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    // Pausing is sticky, so never do it over a hello or a thank-you, whatever the model says.
+    // The model wants a person, though never for a hello or a thank-you. The customer
+    // is told so and the bot stays awake for their next question: silence here used
+    // to look like being ignored.
     const talk = handoff || !text ? smallTalk(latestUserMessage(messages)) : null
     if (talk === 'thanks') return
-    const reply = talk === 'greeting' ? text || GREETING_REPLY : text
-
-    if ((handoff || !text) && !talk) {
-      console.info('[ai auto-reply] handed over to a person; auto-reply is paused in that chat')
-      // The model can't (or shouldn't) answer — stop auto-replying on
-      // this thread and hand it to a human. We (a) pause the bot here
-      // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
-      // and (c) leave a short internal note so whoever picks it up has
-      // context. Assigning fires the `on_conversation_assigned` trigger,
-      // which notifies the agent.
-      const summary = buildHandoffSummary({
-        messages,
-        replyCount: conv.ai_reply_count ?? 0,
-      })
-      await db
-        .from('conversations')
-        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
-        .eq('id', conversationId)
-      // Only set the assignee when a target is configured AND the thread
-      // isn't already owned — never stomp an existing human assignment.
-      if (config.handoffAgentId) {
-        await db
-          .from('conversations')
-          .update({ assigned_agent_id: config.handoffAgentId })
-          .eq('id', conversationId)
-          .is('assigned_agent_id', null)
-      }
-      return
+    const needsPerson = (handoff || !text) && !talk
+    let reply = text || (talk ? GREETING_REPLY : HOLDING_REPLY)
+    if (needsPerson && messages.findLast((m) => m.role === 'assistant')?.content === reply) {
+      // Already told; do not repeat ourselves.
+      reply = ''
     }
 
     if (
       inboundMessageId &&
       (await hasNewerInbound(db, conversationId, inboundMessageId))
     ) {
+      return
+    }
+
+    if (!reply) {
+      await askForPerson(db, config.handoffAgentId, { accountId, conversationId, contactId, messages })
       return
     }
 
@@ -227,9 +215,42 @@ export async function dispatchInboundToAiReply(
       text: reply,
       aiGenerated: true,
     })
+    if (needsPerson) {
+      await askForPerson(db, config.handoffAgentId, { accountId, conversationId, contactId, messages })
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+/** Put the chat back under "Reply now" (our holding message just ended the wait) and
+ *  alert the person chosen in the AI settings, or everyone. */
+async function askForPerson(
+  db: ReturnType<typeof supabaseAdmin>,
+  agentId: string | null,
+  args: { accountId: string; conversationId: string; contactId: string; messages: ChatMessage[] },
+): Promise<void> {
+  const { accountId, conversationId, contactId, messages } = args
+  const [chat, contact] = await Promise.all([
+    db.from('conversations').update({ last_reply_at: null }).eq('id', conversationId),
+    db
+      .from('contacts')
+      .update({ awaiting_reply_since: new Date().toISOString() })
+      .eq('id', contactId)
+      .not('lead_status', 'in', '(bought,lost)'),
+  ])
+  const error = chat.error ?? contact.error
+  if (error) console.error('[ai auto-reply] marking the chat for a person failed:', error.message)
+  await sendPush(
+    accountId,
+    {
+      title: t('needsPersonTitle'),
+      body: latestUserMessage(messages).slice(0, 140),
+      url: `/inbox?c=${conversationId}`,
+      tag: `needs-person-${conversationId}`,
+    },
+    agentId ? [agentId] : undefined,
+  )
 }
 
 async function hasNewerInbound(

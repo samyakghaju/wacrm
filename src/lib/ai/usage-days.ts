@@ -9,17 +9,26 @@ export function resolveTimeZone(raw: string | null | undefined): string {
   }
 }
 
+// Creating a formatter is slow, and the usage page needs one per row.
+let formatter: { timeZone: string; format: Intl.DateTimeFormat } | null = null
+
 function zonedParts(instant: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(instant)
+  if (formatter?.timeZone !== timeZone) {
+    formatter = {
+      timeZone,
+      format: new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+    }
+  }
+  const parts = formatter.format.formatToParts(instant)
   const value = (type: string) => Number(parts.find((p) => p.type === type)?.value)
   return {
     year: value('year'),

@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  sendPush: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -32,6 +33,7 @@ vi.mock('@/lib/flows/meta-send', () => ({
 vi.mock('@/lib/whatsapp/meta-api', () => ({
   sendTypingIndicator: h.sendTypingIndicator,
 }))
+vi.mock('@/lib/push/send', () => ({ sendPush: h.sendPush }))
 vi.mock('./admin-client', () => ({
   supabaseAdmin: () => ({
     from: (table: string) => {
@@ -74,6 +76,7 @@ vi.mock('./admin-client', () => ({
               record.isNull.push(column)
               return result
             },
+            not: () => result,
           })
           return { eq: () => filter }
         },
@@ -312,43 +315,55 @@ describe('dispatchInboundToAiReply — typing indicator (#527)', () => {
   })
 })
 
-describe('dispatchInboundToAiReply — handoff', () => {
-  it('disables auto-reply, writes a summary, and does not send on handoff', async () => {
-    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
-    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+describe('dispatchInboundToAiReply — a person is needed', () => {
+  const wantsDiscount = (...before: { role: string; content: string }[]) =>
+    h.buildConversationContext.mockResolvedValue([...before, { role: 'user', content: 'malai discount chahiyo' }])
+  beforeEach(() => {
+    h.engineSendText.mockClear()
+    h.sendPush.mockClear()
+    wantsDiscount()
+  })
+  const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
+
+  it('tells the customer, alerts everyone and stays awake', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Hamro team le help garnu huncha.', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(h.engineSendText).not.toHaveBeenCalled()
-    expect(h.state.rpcCalls).toHaveLength(0)
-    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
-    expect(h.state.updatePayload?.ai_handoff_summary).toContain(
-      'AI agent handed off',
+    expect(sentText()).toEqual(['Hamro team le help garnu huncha.'])
+    expect(h.sendPush).toHaveBeenCalledWith(
+      'acct-1',
+      expect.objectContaining({ body: 'malai discount chahiyo', url: '/inbox?c=conv-1' }),
+      undefined,
     )
-    // No handoff target configured → conversation left unassigned.
-    expect(h.state.updatePayload).not.toHaveProperty('assigned_agent_id')
+    // Back under "Reply now", and neither paused nor assigned: both would silence the bot.
+    expect(h.state.updatePayload).toEqual({ last_reply_at: null, awaiting_reply_since: expect.any(String) })
   })
 
-  it('routes to the configured handoff agent on handoff', async () => {
-    h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
-    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
+  it('says something even when the model gives no words', async () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(h.state.updatePayload).toMatchObject({
-      ai_autoreply_disabled: true,
-      assigned_agent_id: 'agent-7',
-    })
+    expect(sentText()).toEqual([expect.stringContaining('Our team will help you')])
   })
 
-  it('assigns the handoff agent only while the thread is still unassigned', async () => {
+  it('alerts only the person chosen in settings', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
-    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    const pause = h.state.updates.find((u) => 'ai_autoreply_disabled' in u.payload)
-    const assign = h.state.updates.find((u) => 'assigned_agent_id' in u.payload)
-    expect(pause?.payload).not.toHaveProperty('assigned_agent_id')
-    expect(pause?.isNull).toEqual([])
-    expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
-    expect(assign?.isNull).toEqual(['assigned_agent_id'])
+    expect(h.sendPush.mock.calls[0][2]).toEqual(['agent-7'])
+  })
+
+  it('does not send the same holding message twice running, but still alerts', async () => {
+    wantsDiscount({ role: 'assistant', content: 'Thank you for your message! 🙏 Our team will help you with this soon.' })
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(sentText()).toEqual([])
+    expect(h.sendPush).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers normally on the next question', async () => {
+    h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(sentText()).toEqual(['NPR 18,000.'])
+    expect(h.sendPush).not.toHaveBeenCalled()
   })
 })
 

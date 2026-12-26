@@ -2216,7 +2216,7 @@
       "maxAutoReplies": "Máximo de respuestas automáticas por conversación",
       "maxAutoRepliesDesc": "Después de esta cantidad de respuestas del bot en un mismo hilo, el bot guarda silencio.",
       "handoffTo": "Derivar a",
-      "handoffToDesc": "Cuando el bot no puede ayudar, o alcanza el límite de respuestas, se pausa y dirige el chat aquí, con una breve nota de lo que pasó.",
+      "handoffToDesc": "Avisa al cliente de que una persona le ayudará, alerta a esta persona y deja el chat en Responder ahora. El asistente sigue respondiendo a otras preguntas.",
       "handoffQueue": "Cola sin asignar (cualquier agente puede tomarlo)",
       "remove": "Quitar",
       "save": "Guardar",
@@ -2484,6 +2484,7 @@
     "daysAgo": "{count, plural, =1 {hace # día} other {hace # días}}"
   },
   "Handoff": {
+    "needsPersonTitle": "Un cliente te necesita",
     "summary": "🤖 El agente de IA transfirió la conversación {count, plural, =0 {sin responder} =1 {después de # respuesta} other {después de # respuestas}}.",
     "lastMessage": " Último mensaje del cliente: “{message}”"
   },

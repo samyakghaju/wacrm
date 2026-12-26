@@ -51,6 +51,9 @@ const FILLER = new Set('sir madam mam maam dai didi bro there everyone all hajur
 /** Sent when the model tries to hand off somebody who only said hello. */
 export const GREETING_REPLY = 'Namaste! 🙏 How can we help you today?'
 
+/** Sent when the model asks for a person without saying so to the customer. */
+export const HOLDING_REPLY = 'Thank you for your message! 🙏 Our team will help you with this soon.'
+
 /** Whether a message is nothing but a greeting, or nothing but thanks / ok / an emoji. */
 export function smallTalk(message: string | null | undefined): 'greeting' | 'thanks' | null {
   const text = (message ?? '').trim()

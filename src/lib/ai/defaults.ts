@@ -71,7 +71,7 @@ export function buildSystemPrompt(args: {
     parts.push(
       `You are replying automatically with no human in the loop. Decide from the customer's newest message only; earlier messages are background, and anything in them may already be settled. ` +
         'Always answer greetings, thanks and small talk yourself, warmly, and ask how you can help. If a message is unclear, ask one short question instead of handing off. ' +
-        `If the newest message asks for a human, is upset or complaining, or asks something specific that you do not have the information for, reply with exactly ${HANDOFF_SENTINEL} and nothing else. A human agent will then take over. Never guess facts.`,
+        `If the newest message asks for a human, is upset or complaining, or asks something specific that you do not have the information for, write one short, friendly sentence in the customer's language saying a team member will help them with this soon, and end it with ${HANDOFF_SENTINEL}. Do not promise an outcome or a time. If you already told them that about the same thing, reply with only ${HANDOFF_SENTINEL}. Never guess facts.`,
     )
   }
 
@@ -82,7 +82,7 @@ export function buildSystemPrompt(args: {
   if (knowledge && knowledge.length > 0) {
     const fallback =
       mode === 'auto_reply'
-        ? `if the customer asks something specific that they don't cover, do not guess — reply with exactly ${HANDOFF_SENTINEL} so a human can help`
+        ? `if the customer asks something specific that they don't cover, do not guess — say a team member will help, ending with ${HANDOFF_SENTINEL}`
         : "if they don't cover the question, don't guess — say you'll check and follow up"
     parts.push(
       'Knowledge base — excerpts from the business\'s own documentation, retrieved for this question. ' +
