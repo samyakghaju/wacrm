@@ -314,6 +314,7 @@ describe('dispatchInboundToAiReply — typing indicator (#527)', () => {
 
 describe('dispatchInboundToAiReply — handoff', () => {
   it('disables auto-reply, writes a summary, and does not send on handoff', async () => {
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).not.toHaveBeenCalled()
@@ -328,6 +329,7 @@ describe('dispatchInboundToAiReply — handoff', () => {
 
   it('routes to the configured handoff agent on handoff', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.updatePayload).toMatchObject({
@@ -338,6 +340,7 @@ describe('dispatchInboundToAiReply — handoff', () => {
 
   it('assigns the handoff agent only while the thread is still unassigned', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'I want a refund' }])
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     const pause = h.state.updates.find((u) => 'ai_autoreply_disabled' in u.payload)
@@ -346,5 +349,32 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+describe('dispatchInboundToAiReply — hello is never handed over', () => {
+  const says = (content: string) =>
+    h.buildConversationContext.mockResolvedValue([
+      { role: 'user', content: 'I want a refund' },
+      { role: 'assistant', content: 'A person will help you.' },
+      { role: 'user', content },
+    ])
+
+  it('greets back instead of pausing', async () => {
+    says('hey')
+    h.engineSendText.mockClear()
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Namaste') }))
+    expect(h.state.updatePayload).toBeNull()
+  })
+
+  it('stays quiet, and awake, after a thank-you', async () => {
+    says('ok thanks')
+    h.engineSendText.mockClear()
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.state.updatePayload).toBeNull()
   })
 })

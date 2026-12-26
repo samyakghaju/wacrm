@@ -41,3 +41,25 @@ function truncate(text: string, max: number): string {
   if (collapsed.length <= max) return collapsed
   return `${collapsed.slice(0, max - 1).trimEnd()}…`
 }
+
+const HELLO = new Set(
+  'hey heyy hi hii hiii hy hello helo hlo hllo hloo yo namaste namaskar namaskaram hola good morning afternoon evening day'.split(' '),
+)
+const THANKS = new Set('ok okay okey k thanks thank you thankyou thx tq ty dhanyabad dhanyabaad welcome hus huss hunxa huncha'.split(' '))
+const FILLER = new Set('sir madam mam maam dai didi bro there everyone all hajur ji guys team'.split(' '))
+
+/** Sent when the model tries to hand off somebody who only said hello. */
+export const GREETING_REPLY = 'Namaste! 🙏 How can we help you today?'
+
+/** Whether a message is nothing but a greeting, or nothing but thanks / ok / an emoji. */
+export function smallTalk(message: string | null | undefined): 'greeting' | 'thanks' | null {
+  const text = (message ?? '').trim()
+  if (!text || text.includes('?')) return null
+  const words = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+  if (!words.length) return /\p{Extended_Pictographic}/u.test(text) ? 'thanks' : null
+  if (words.length > 5) return null
+  if (text.startsWith('नमस्') && words.length <= 2) return 'greeting'
+  if (!words.every((w) => HELLO.has(w) || THANKS.has(w) || FILLER.has(w))) return null
+  if (words.some((w) => HELLO.has(w))) return 'greeting'
+  return words.some((w) => THANKS.has(w)) ? 'thanks' : null
+}

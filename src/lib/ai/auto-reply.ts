@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { buildHandoffSummary } from './handoff'
+import { buildHandoffSummary, GREETING_REPLY, smallTalk } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -156,7 +156,13 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || !text) {
+    // Pausing is sticky, so never do it over a hello or a thank-you, whatever the model says.
+    const talk = handoff || !text ? smallTalk(latestUserMessage(messages)) : null
+    if (talk === 'thanks') return
+    const reply = talk === 'greeting' ? text || GREETING_REPLY : text
+
+    if ((handoff || !text) && !talk) {
+      console.info('[ai auto-reply] handed over to a person; auto-reply is paused in that chat')
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
@@ -218,7 +224,7 @@ export async function dispatchInboundToAiReply(
       userId: configOwnerUserId,
       conversationId,
       contactId,
-      text,
+      text: reply,
       aiGenerated: true,
     })
   } catch (err) {

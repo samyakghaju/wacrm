@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildHandoffSummary } from './handoff'
+import { buildHandoffSummary, smallTalk } from './handoff'
 
 describe('buildHandoffSummary', () => {
   it('notes the reply count and quotes the last customer message', () => {
@@ -62,5 +62,17 @@ describe('buildHandoffSummary', () => {
       replyCount: 0,
     })
     expect(summary).toBe('🤖 AI agent handed off without replying.')
+  })
+})
+
+describe('smallTalk', () => {
+  it('knows a plain hello', () => {
+    for (const m of ['hey', 'Hey!', 'HI sir', 'hello there', 'Namaste 🙏', 'good morning', 'नमस्ते']) expect(smallTalk(m)).toBe('greeting')
+  })
+  it('knows plain thanks, ok and emoji', () => {
+    for (const m of ['ok', 'Thank you!', 'thanks dai', '👍']) expect(smallTalk(m)).toBe('thanks')
+  })
+  it('leaves anything with a question or a request alone', () => {
+    for (const m of ['hi fee kati ho', 'hey?', 'hello I want a refund', 'ok call me', '123', 'sir', '', null]) expect(smallTalk(m)).toBeNull()
   })
 })
