@@ -2483,6 +2483,11 @@
     "hoursAgo": "{count, plural, =1 {hace # hora} other {hace # horas}}",
     "daysAgo": "{count, plural, =1 {hace # día} other {hace # días}}"
   },
+  "LeadAssessment": {
+    "callTitle": "📞 Llama a {name}",
+    "interestedTitle": "⭐ {name} está interesado",
+    "someone": "Un cliente"
+  },
   "Handoff": {
     "needsPersonTitle": "Un cliente te necesita",
     "summary": "🤖 El agente de IA transfirió la conversación {count, plural, =0 {sin responder} =1 {después de # respuesta} other {después de # respuestas}}.",

@@ -2483,6 +2483,11 @@
     "hoursAgo": "{count}시간 전",
     "daysAgo": "{count}일 전"
   },
+  "LeadAssessment": {
+    "callTitle": "📞 {name}님에게 전화하세요",
+    "interestedTitle": "⭐ {name}님이 관심을 보였습니다",
+    "someone": "고객"
+  },
   "Handoff": {
     "needsPersonTitle": "상담원이 필요합니다",
     "summary": "🤖 AI 에이전트가 {count, plural, =0 {답변하지 않고} other {#회 답변 후}} 대화를 상담원에게 전달했습니다.",

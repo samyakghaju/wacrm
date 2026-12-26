@@ -25,6 +25,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { assessLead } from '@/lib/leads/assess'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -40,7 +41,7 @@ import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
 // Inbound processing can fan out to per-media Meta verification calls, so
 // give it headroom beyond the platform default (Vercel clamps this to the
 // plan's ceiling). Tune as needed.
-export const maxDuration = 60
+export const maxDuration = 120
 
 // Lazy-initialized to avoid build-time crash when env vars are missing
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -978,6 +979,11 @@ async function processMessage(
       // the reply is generated.
       inboundMessageId: message.id,
     })
+  }
+
+  // Sort the lead after answering, so the customer never waits for it.
+  if (inboundText.trim() && !interactiveReplyId) {
+    await assessLead({ accountId, conversationId: conversation.id, contactId: contactRecord.id, configOwnerUserId })
   }
 
   // message.received webhook (public API). Awaited — not fire-and-forget
