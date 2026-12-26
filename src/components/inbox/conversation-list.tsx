@@ -7,9 +7,9 @@ import {
   matchesContactFilters,
   normalizeConversations,
 } from "@/lib/inbox/conversations";
-import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { applyInboxFilter, isAwaitingReply, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
-import type { Conversation, ConversationStatus, Tag } from "@/types";
+import type { Conversation, Tag } from "@/types";
 import { Search, ChevronDown, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
@@ -39,13 +39,6 @@ interface ConversationListProps {
   resyncToken?: number;
   initialFilter?: InboxFilter;
 }
-
-const STATUS_COLORS: Record<ConversationStatus, string> = {
-  open: "bg-primary",
-  pending: "bg-amber-500",
-  closed: "bg-muted-foreground",
-};
-
 
 export function ConversationList({
   activeConversationId,
@@ -449,6 +442,15 @@ function ConversationItem({
     onSelect(conversation);
   }, [onSelect, conversation]);
 
+  // Blue only while they are waiting for us; an answered open chat has no dot.
+  const dot = isAwaitingReply(conversation)
+    ? { color: "bg-primary", label: t("filterWaiting") }
+    : conversation.status === "pending"
+      ? { color: "bg-amber-500", label: t("filterPending") }
+      : conversation.status === "closed"
+        ? { color: "bg-muted-foreground", label: t("filterClosed") }
+        : null;
+
   const timeAgo = conversation.last_message_at
     ? formatDistanceToNow(new Date(conversation.last_message_at), {
         locale: dateLocale,
@@ -490,13 +492,9 @@ function ConversationItem({
                 {conversation.unread_count}
               </span>
             )}
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                STATUS_COLORS[conversation.status]
-              )}
-              title={conversation.status}
-            />
+            {dot && (
+              <span className={cn("h-2 w-2 rounded-full", dot.color)} role="img" aria-label={dot.label} title={dot.label} />
+            )}
           </div>
         </div>
       </div>
