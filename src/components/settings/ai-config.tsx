@@ -51,6 +51,9 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
   openai_compatible: 'your-api-key',
 };
 
+/** 1 to 20, as the server allows; 3 when left empty. */
+const clampMax = (typed: string) => Math.min(20, Math.max(1, Math.floor(Number(typed)) || 3));
+
 export function AiConfig() {
   const { accountId, accountRole, profileLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
@@ -75,7 +78,8 @@ export function AiConfig() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
-  const [maxPerConversation, setMaxPerConversation] = useState(3);
+  // Kept as typed, so the box can be emptied and retyped; tidied on leaving it and on save.
+  const [maxPerConversation, setMaxPerConversation] = useState('3');
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
@@ -103,7 +107,7 @@ export function AiConfig() {
         setSystemPrompt(data.system_prompt ?? '');
         setIsActive(data.is_active);
         setAutoReplyEnabled(data.auto_reply_enabled);
-        setMaxPerConversation(data.auto_reply_max_per_conversation ?? 3);
+        setMaxPerConversation(String(data.auto_reply_max_per_conversation ?? 3));
         setHandoffAgentId(data.handoff_agent_id ?? '');
         setHasStoredKey(Boolean(data.has_key));
         setApiKey(data.has_key ? MASKED_KEY : '');
@@ -161,7 +165,7 @@ export function AiConfig() {
     system_prompt: systemPrompt.trim() || null,
     is_active: isActive,
     auto_reply_enabled: autoReplyEnabled,
-    auto_reply_max_per_conversation: maxPerConversation,
+    auto_reply_max_per_conversation: clampMax(maxPerConversation),
     handoff_agent_id: handoffAgentId || null,
   });
 
@@ -508,12 +512,9 @@ export function AiConfig() {
                 min={1}
                 max={20}
                 value={maxPerConversation}
-                onChange={(e) =>
-                  setMaxPerConversation(
-                    Math.min(20, Math.max(1, Number(e.target.value) || 1)),
-                  )
-                }
-                disabled={disabled || !autoReplyEnabled}
+                onChange={(e) => setMaxPerConversation(e.target.value)}
+                onBlur={() => setMaxPerConversation(String(clampMax(maxPerConversation)))}
+                disabled={disabled}
                 className="w-20"
               />
             </div>
@@ -528,7 +529,7 @@ export function AiConfig() {
                 onValueChange={(v) =>
                   setHandoffAgentId(!v || v === HANDOFF_QUEUE ? '' : v)
                 }
-                disabled={disabled || !autoReplyEnabled}
+                disabled={disabled}
               >
                 <SelectTrigger id="ai-handoff">
                   <SelectValue />
