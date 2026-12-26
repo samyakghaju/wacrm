@@ -15,9 +15,30 @@ import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 import { sendPush } from '@/lib/push/send'
-import type { ChatMessage } from './types'
+import { AiError, type ChatMessage } from './types'
 
 const t = getT('Handoff')
+
+/** Trouble that is often over a few seconds later. */
+const PASSING = new Set(['timeout', 'network_error', 'rate_limited', 'overloaded', 'empty_response'])
+const RETRY_AFTER_MS = 5_000
+
+/** The model's answer, or no text at all if the provider is down: the caller then
+ *  answers without it, because silence looks like being ignored. */
+async function answerOrNothing(args: Parameters<typeof generateReply>[0]) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await generateReply(args)
+    } catch (err) {
+      console.error(`[ai auto-reply] no answer, attempt ${attempt}:`, err)
+      const again = attempt === 1 && err instanceof AiError && PASSING.has(err.code) &&
+        // A hello has a ready answer; do not make them wait for it.
+        !smallTalk(latestUserMessage(args.messages))
+      if (!again) return { text: '', handoff: false, usage: null }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS))
+    }
+  }
+}
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -141,7 +162,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const { text, handoff, usage } = await answerOrNothing({
       config,
       systemPrompt,
       messages,

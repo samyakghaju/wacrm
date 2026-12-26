@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { AiConfig } from './types'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { AiError, type AiConfig } from './types'
 
 // Shared, hoisted mock state so the module mocks can close over it.
 const h = vi.hoisted(() => ({
@@ -312,6 +312,61 @@ describe('dispatchInboundToAiReply — typing indicator (#527)', () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.sendTypingIndicator).not.toHaveBeenCalled()
     expect(h.loadAccountMetaCredentials).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — the AI provider is down', () => {
+  const busy = new AiError('busy', { code: 'overloaded', status: 503 })
+  const customerSays = (content: string) => h.buildConversationContext.mockResolvedValue([{ role: 'user', content }])
+  const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
+  const run = async () => {
+    const done = dispatchInboundToAiReply(ARGS)
+    await vi.advanceTimersByTimeAsync(6_000)
+    await done
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.engineSendText.mockClear()
+    h.sendPush.mockClear()
+    h.generateReply.mockReset()
+    h.generateReply.mockRejectedValue(busy)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.mocked(console.error).mockRestore()
+  })
+
+  it('still answers a hello, at once and without an alert', async () => {
+    customerSays('hi')
+    await run()
+    expect(sentText()).toHaveLength(1)
+    expect(h.generateReply).toHaveBeenCalledTimes(1)
+    expect(h.sendPush).not.toHaveBeenCalled()
+  })
+
+  it('tries a question again a little later', async () => {
+    customerSays('fee kati ho?')
+    h.generateReply.mockRejectedValueOnce(busy).mockResolvedValueOnce({ text: 'NPR 18,000.', handoff: false, usage: null })
+    await run()
+    expect(sentText()).toEqual(['NPR 18,000.'])
+    expect(h.sendPush).not.toHaveBeenCalled()
+  })
+
+  it('sends a holding message and an alert when it stays down', async () => {
+    customerSays('fee kati ho?')
+    await run()
+    expect(h.generateReply).toHaveBeenCalledTimes(2)
+    expect(sentText()).toEqual([expect.stringContaining('Our team will help you')])
+    expect(h.sendPush).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry a refused key, but does not go silent either', async () => {
+    customerSays('fee kati ho?')
+    h.generateReply.mockRejectedValue(new AiError('bad key', { code: 'invalid_key', status: 401 }))
+    await run()
+    expect(h.generateReply).toHaveBeenCalledTimes(1)
+    expect(sentText()).toHaveLength(1)
   })
 })
 
