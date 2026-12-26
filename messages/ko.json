@@ -42,7 +42,18 @@
     "menuProfile": "프로필",
     "menuSettings": "설정",
     "menuSignOut": "로그아웃",
-    "followUps": "오늘 연락할 사람"
+    "followUps": "오늘 연락할 사람",
+    "groupMessages": "메시지",
+    "groupCustomers": "고객",
+    "groupAutomation": "자동화",
+    "hidePanel": "메뉴 패널 숨기기",
+    "showPanel": "메뉴 패널 표시",
+    "search": "검색",
+    "searchLabel": "연락처 및 페이지 검색",
+    "topResults": "상위 결과",
+    "noResults": "“{query}”와 일치하는 항목이 없습니다",
+    "resultPage": "페이지",
+    "switchPage": "페이지 전환"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -584,7 +595,17 @@
       "toastBulkDeleted": "연락처 {count}개가 삭제되었습니다",
       "filterByTag": "{name}(으)로 필터링",
       "removeTagFilter": "{name} 필터 제거",
-      "selectContact": "{name} 선택"
+      "selectContact": "{name} 선택",
+      "tagFolders": "태그",
+      "folderCount": "연락처 {count}개",
+      "folderHint": "연락처를 태그로 끌어다 놓으면 추가됩니다",
+      "toastTagged": "연락처 {count}개를 {tag}에 추가했습니다",
+      "toastAlreadyTagged": "이미 {tag}에 있습니다",
+      "toastTagFailed": "연락처 {count}개에 태그를 추가하지 못했습니다",
+      "undo": "실행 취소",
+      "toastUndoFailed": "실행 취소하지 못했습니다",
+      "addTag": "태그 추가",
+      "dragCount": "연락처 {count}개"
     },
     "form": {
       "addTitle": "연락처 추가",

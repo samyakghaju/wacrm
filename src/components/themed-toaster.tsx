@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Toaster } from "sonner";
+import { Check } from "lucide-react";
 
 import { useTheme } from "@/hooks/use-theme";
 import { DEFAULT_MODE } from "@/lib/themes";
@@ -39,11 +40,26 @@ export function ThemedToaster() {
     <Toaster
       theme={isClient ? mode : DEFAULT_MODE}
       position="top-right"
+      offset={{ top: 76, right: 28 }}
+      icons={{
+        success: (
+          <span className="flex size-4.5 items-center justify-center rounded-full bg-emerald-500 text-black">
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+        ),
+      }}
       toastOptions={{
         style: {
           background: "var(--popover)",
           border: "1px solid var(--border)",
           color: "var(--popover-foreground)",
+          borderRadius: "12px",
+        },
+        actionButtonStyle: {
+          background: "var(--accent)",
+          color: "var(--accent-foreground)",
+          height: 28,
+          borderRadius: 7,
         },
       }}
     />

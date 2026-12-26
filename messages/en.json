@@ -42,7 +42,18 @@
     "menuProfile": "Profile",
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
-    "followUps": "Contact today"
+    "followUps": "Contact today",
+    "groupMessages": "Messages",
+    "groupCustomers": "Customers",
+    "groupAutomation": "Automation",
+    "hidePanel": "Hide menu panel",
+    "showPanel": "Show menu panel",
+    "search": "Search",
+    "searchLabel": "Search contacts and pages",
+    "topResults": "Top results",
+    "noResults": "Nothing matches “{query}”",
+    "resultPage": "Page",
+    "switchPage": "Switch page"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -584,7 +595,17 @@
       "toastBulkDeleted": "{count} contacts deleted",
       "filterByTag": "Filter by {name}",
       "removeTagFilter": "Remove {name} filter",
-      "selectContact": "Select {name}"
+      "selectContact": "Select {name}",
+      "tagFolders": "Tags",
+      "folderCount": "{count, plural, =0 {No contacts} =1 {1 contact} other {{count} contacts}}",
+      "folderHint": "Drag contacts onto a tag to add it",
+      "toastTagged": "{count, plural, =1 {Added 1 contact to {tag}} other {Added {count} contacts to {tag}}}",
+      "toastAlreadyTagged": "Already in {tag}",
+      "toastTagFailed": "{count, plural, =1 {1 contact could not be tagged} other {{count} contacts could not be tagged}}",
+      "undo": "Undo",
+      "toastUndoFailed": "Could not undo",
+      "addTag": "Add tag",
+      "dragCount": "{count, plural, =1 {1 contact} other {{count} contacts}}"
     },
     "form": {
       "addTitle": "Add Contact",

@@ -42,7 +42,18 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
-    "followUps": "Contactar hoy"
+    "followUps": "Contactar hoy",
+    "groupMessages": "Mensajes",
+    "groupCustomers": "Clientes",
+    "groupAutomation": "Automatización",
+    "hidePanel": "Ocultar panel de menú",
+    "showPanel": "Mostrar panel de menú",
+    "search": "Buscar",
+    "searchLabel": "Buscar contactos y páginas",
+    "topResults": "Mejores resultados",
+    "noResults": "Nada coincide con “{query}”",
+    "resultPage": "Página",
+    "switchPage": "Cambiar de página"
   },
   "Header": {
     "dashboard": "Panel",
@@ -584,7 +595,17 @@
       "toastBulkDeleted": "{count} contactos eliminados",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Quitar el filtro {name}",
-      "selectContact": "Seleccionar {name}"
+      "selectContact": "Seleccionar {name}",
+      "tagFolders": "Etiquetas",
+      "folderCount": "{count, plural, =0 {Sin contactos} =1 {1 contacto} other {{count} contactos}}",
+      "folderHint": "Arrastra contactos a una etiqueta para añadirla",
+      "toastTagged": "{count, plural, =1 {1 contacto añadido a {tag}} other {{count} contactos añadidos a {tag}}}",
+      "toastAlreadyTagged": "Ya está en {tag}",
+      "toastTagFailed": "{count, plural, =1 {No se pudo etiquetar 1 contacto} other {No se pudieron etiquetar {count} contactos}}",
+      "undo": "Deshacer",
+      "toastUndoFailed": "No se pudo deshacer",
+      "addTag": "Añadir etiqueta",
+      "dragCount": "{count, plural, =1 {1 contacto} other {{count} contactos}}"
     },
     "form": {
       "addTitle": "Agregar contacto",

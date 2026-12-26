@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -48,8 +49,13 @@ import {
   ChevronRight,
   SlidersHorizontal,
   Filter,
+  Tag as TagIcon,
   X,
 } from 'lucide-react';
+import { CONTACT_DRAG_TYPE, TagFolder } from '@/components/contacts/tag-folder';
+import { InitialsAvatar } from '@/components/ui/initials-avatar';
+import { cn } from '@/lib/utils';
+import { tagMany } from '@/lib/contacts/tag-many';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
@@ -69,13 +75,25 @@ interface ContactWithTags extends Contact {
   tags?: Tag[];
 }
 
+// `useSearchParams` needs a Suspense boundary for the production build.
 export default function ContactsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ContactsPageInner />
+    </Suspense>
+  );
+}
+
+function ContactsPageInner() {
   const t = useTranslations('Contacts.page');
   const locale = useLocale();
   const tGate = useTranslations('GatedButton');
   const supabase = createClient();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
+  const router = useRouter();
+  // Set by the search in the menu panel: open this contact.
+  const linkedContactId = useSearchParams().get('contact');
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,6 +121,10 @@ export default function ContactsPage() {
 
   // All tags for display
   const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
+  const [tagCounts, setTagCounts] = useState<Record<string, number>>({});
+  // Contacts being dragged from the table right now.
+  const [dragging, setDragging] = useState<string[]>([]);
+  const dragChipRef = useRef<HTMLDivElement>(null);
 
   // Guards against out-of-order fetch responses: each fetchContacts run
   // claims a sequence number and only the latest is allowed to commit its
@@ -111,11 +133,16 @@ export default function ContactsPage() {
   const fetchSeq = useRef(0);
 
   const fetchTags = useCallback(async () => {
-    const { data } = await supabase.from('tags').select('*');
+    const { data } = await supabase.from('tags').select('*, contact_tags(count)');
     if (data) {
       const map: Record<string, Tag> = {};
-      data.forEach((t) => (map[t.id] = t));
+      const counts: Record<string, number> = {};
+      for (const { contact_tags, ...tag } of data) {
+        map[tag.id] = tag;
+        counts[tag.id] = contact_tags?.[0]?.count ?? 0;
+      }
       setTagsMap(map);
+      setTagCounts(counts);
       // Drop any filter selections whose tag no longer exists (e.g. a tag
       // deleted elsewhere) so it can't linger invisibly in the query.
       setSelectedTagIds((prev) => {
@@ -243,6 +270,15 @@ export default function ContactsPage() {
     fetchContacts();
   }, [fetchContacts]);
 
+  useEffect(() => {
+    if (!linkedContactId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDetailContactId(linkedContactId);
+    setDetailOpen(true);
+    // Dropped from the address so that the same contact can be opened again.
+    router.replace('/contacts', { scroll: false });
+  }, [linkedContactId, router]);
+
   function openAddForm() {
     setEditContact(null);
     setEditContactTags([]);
@@ -334,6 +370,66 @@ export default function ContactsPage() {
     setBulkDeleteOpen(false);
   }
 
+  /** Show a tag change at once, without reloading the table. */
+  function applyTag(ids: string[], tag: Tag, added: boolean) {
+    const changed = new Set(ids);
+    setContacts((prev) =>
+      prev.map((c) => {
+        if (!changed.has(c.id)) return c;
+        const others = (c.tags ?? []).filter((x) => x.id !== tag.id);
+        return { ...c, tags: added ? [...others, tag] : others };
+      })
+    );
+    setTagCounts((prev) => ({
+      ...prev,
+      [tag.id]: Math.max(0, (prev[tag.id] ?? 0) + (added ? ids.length : -ids.length)),
+    }));
+  }
+
+  async function addTagTo(ids: string[], tag: Tag) {
+    const missing = ids.filter((id) => {
+      const contact = contacts.find((c) => c.id === id);
+      return contact && !contact.tags?.some((x) => x.id === tag.id);
+    });
+    if (missing.length === 0) {
+      toast.info(t('toastAlreadyTagged', { tag: tag.name }));
+      return;
+    }
+    const done = await tagMany('POST', missing, tag.id);
+    if (done.length < missing.length) {
+      toast.error(t('toastTagFailed', { count: missing.length - done.length }));
+    }
+    if (done.length === 0) return;
+    applyTag(done, tag, true);
+    setSelected(new Set());
+    toast.success(t('toastTagged', { count: done.length, tag: tag.name }), {
+      action: {
+        label: t('undo'),
+        onClick: async () => {
+          const undone = await tagMany('DELETE', done, tag.id);
+          if (undone.length > 0) applyTag(undone, tag, false);
+          if (undone.length < done.length) toast.error(t('toastUndoFailed'));
+        },
+      },
+    });
+  }
+
+  function startDrag(e: React.DragEvent, contact: ContactWithTags) {
+    const ids = selected.has(contact.id) ? [...selected] : [contact.id];
+    e.dataTransfer.setData(CONTACT_DRAG_TYPE, JSON.stringify(ids));
+    e.dataTransfer.effectAllowed = 'copy';
+    const chip = dragChipRef.current;
+    if (chip) {
+      // The browser takes its picture of the chip before React renders again.
+      chip.textContent =
+        ids.length > 1
+          ? t('dragCount', { count: ids.length })
+          : contact.name || contact.phone || t('unnamed');
+      e.dataTransfer.setDragImage(chip, 24, 18);
+    }
+    setDragging(ids);
+  }
+
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   const hasNext = page < totalPages - 1;
   const hasPrev = page > 0;
@@ -364,12 +460,12 @@ export default function ContactsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canEditSettings && (
             <Button
               variant="outline"
@@ -518,41 +614,42 @@ export default function ContactsPage() {
         )}
       </div>
 
-      {/* Bulk action bar */}
-      {selected.size > 0 && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-4 py-2">
-          <p className="text-sm text-foreground">
-            {t('selectedCount', { count: selected.size })}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelected(new Set())}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              {t('clearSelection')}
-            </Button>
-            <GatedButton
-              variant="destructive"
-              size="sm"
-              canAct={canEdit}
-              gateReason={tGate('reasons.deleteContacts')}
-              onClick={() => setBulkDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" />
-              {t('deleteSelected')}
-            </GatedButton>
+      {/* Tags as folders: click to filter, drop contacts to tag them */}
+      {allTags.length > 0 && (
+        <section aria-labelledby="tag-folders">
+          <div className="flex items-baseline gap-2">
+            <h2 id="tag-folders" className="text-[15px] font-semibold text-foreground">
+              {t('tagFolders')}
+            </h2>
+            <span className="text-xs text-muted-foreground tabular-nums">{allTags.length}</span>
+            {canEdit && (
+              <p className="ml-auto hidden text-xs text-muted-foreground lg:block">
+                {t('folderHint')}
+              </p>
+            )}
           </div>
-        </div>
+          <div className="-mx-4 -mb-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-3 pb-6 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6">
+            {allTags.map((tag) => (
+              <TagFolder
+                key={tag.id}
+                tag={tag}
+                count={tagCounts[tag.id] ?? 0}
+                faces={contacts.filter((c) => c.tags?.some((x) => x.id === tag.id))}
+                selected={selectedTagIds.includes(tag.id)}
+                onToggle={() => toggleTagFilter(tag.id)}
+                onDropContacts={canEdit ? (ids) => void addTagTo(ids, tag) : undefined}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Table */}
-      <div className="rounded-lg border border-border overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-border bg-card/50">
         <Table>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-10">
+              <TableHead className="w-10 pl-3.5">
                 <Checkbox
                   checked={allOnPageSelected}
                   indeterminate={!allOnPageSelected && someOnPageSelected}
@@ -571,7 +668,7 @@ export default function ContactsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? (
+            {loading && contacts.length === 0 ? (
               <TableRow className="border-border">
                 <TableCell colSpan={8} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
@@ -610,10 +707,17 @@ export default function ContactsPage() {
               contacts.map((contact) => (
                 <TableRow
                   key={contact.id}
-                  className="border-border hover:bg-muted/50 cursor-pointer"
+                  data-state={selected.has(contact.id) ? 'selected' : undefined}
+                  draggable={canEdit && allTags.length > 0}
+                  onDragStart={(e) => startDrag(e, contact)}
+                  onDragEnd={() => setDragging([])}
+                  className={cn(
+                    'h-12 cursor-pointer border-border transition-[background-color,opacity] hover:bg-muted/50',
+                    (loading || dragging.includes(contact.id)) && 'opacity-45'
+                  )}
                   onClick={() => openDetail(contact.id)}
                 >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="pl-3.5" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selected.has(contact.id)}
                       onCheckedChange={() => toggleSelect(contact.id)}
@@ -621,9 +725,14 @@ export default function ContactsPage() {
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <span className="flex items-center gap-2.5">
+                      <InitialsAvatar id={contact.id} name={contact.name} src={contact.avatar_url} />
+                      {contact.name || (
+                        <span className="font-normal text-muted-foreground">{t('unnamed')}</span>
+                      )}
+                    </span>
                   </TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
+                  <TableCell className="text-sm text-muted-foreground tabular-nums">
                     {contact.phone}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
@@ -633,26 +742,26 @@ export default function ContactsPage() {
                     {contact.company || <span className="text-muted-foreground">-</span>}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex items-center gap-1">
                       {contact.tags && contact.tags.length > 0 ? (
-                        contact.tags.slice(0, 3).map((tag) => (
+                        contact.tags.slice(0, 2).map((tag) => (
                           <span
                             key={tag.id}
-                            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{
-                              backgroundColor: tag.color + '20',
-                              color: tag.color,
-                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs text-foreground"
                           >
+                            <span
+                              className="size-1.5 rounded-full"
+                              style={{ backgroundColor: tag.color }}
+                            />
                             {tag.name}
                           </span>
                         ))
                       ) : (
                         <span className="text-muted-foreground text-xs">-</span>
                       )}
-                      {contact.tags && contact.tags.length > 3 && (
+                      {contact.tags && contact.tags.length > 2 && (
                         <span className="text-[10px] text-muted-foreground">
-                          +{contact.tags.length - 3}
+                          +{contact.tags.length - 2}
                         </span>
                       )}
                     </div>
@@ -748,6 +857,62 @@ export default function ContactsPage() {
           </div>
         </div>
       )}
+
+      {/* Room for the floating bar, so it never covers the last row */}
+      {selected.size > 0 && <div aria-hidden className="h-14" />}
+
+      {/* Floating selection bar */}
+      {selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-xl border border-border bg-popover p-1.5 pl-3.5 shadow-2xl duration-200 animate-in fade-in-0 slide-in-from-bottom-3 lg:bottom-9">
+          <p role="status" className="mr-2 text-[13px] font-medium whitespace-nowrap text-foreground">
+            {t('selectedCount', { count: selected.size })}
+          </p>
+          {allTags.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger disabled={!canEdit} render={<Button />}>
+                <TagIcon />
+                {t('addTag')}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="center" sideOffset={10} className="max-h-72 min-w-48">
+                {allTags.map((tag) => (
+                  <DropdownMenuItem key={tag.id} onClick={() => void addTagTo([...selected], tag)}>
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: tag.color }}
+                    />
+                    <span className="truncate">{tag.name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <GatedButton
+            variant="ghost"
+            canAct={canEdit}
+            gateReason={tGate('reasons.deleteContacts')}
+            onClick={() => setBulkDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" />
+            <span className="max-sm:sr-only">{t('deleteSelected')}</span>
+          </GatedButton>
+          <span aria-hidden className="h-5 border-l border-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('clearSelection')}
+            onClick={() => setSelected(new Set())}
+          >
+            <X />
+          </Button>
+        </div>
+      )}
+
+      {/* Picture that follows the cursor; the browser photographs it off-screen */}
+      <div
+        ref={dragChipRef}
+        aria-hidden
+        className="pointer-events-none fixed top-0 -left-[999px] max-w-60 truncate rounded-lg border border-border bg-popover px-3.5 py-2 text-[13px] font-medium text-foreground"
+      />
 
       {/* Contact Form Dialog */}
       <ContactForm

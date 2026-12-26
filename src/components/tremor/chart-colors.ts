@@ -20,6 +20,20 @@ export const chartColors = {
     fill: "fill-blue-500",
     text: "text-blue-500",
   },
+  // The app accent, so the chart follows the chosen theme.
+  primary: {
+    bg: "bg-primary",
+    stroke: "stroke-primary",
+    fill: "fill-primary",
+    text: "text-primary",
+  },
+  // The same accent, faded: a second series beside `primary`.
+  primarySoft: {
+    bg: "bg-primary/35",
+    stroke: "stroke-primary/35",
+    fill: "fill-primary/35",
+    text: "text-primary",
+  },
   emerald: {
     bg: "bg-emerald-500",
     stroke: "stroke-emerald-500",

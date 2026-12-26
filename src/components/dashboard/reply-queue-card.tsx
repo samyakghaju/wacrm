@@ -5,7 +5,7 @@ import { CheckCircle2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { buttonVariants } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { InitialsAvatar } from '@/components/ui/initials-avatar'
 import { Badge } from '@/components/ui/badge'
 import {
   Card,
@@ -22,7 +22,6 @@ import {
 } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
 import { EmptyState } from './empty-state'
-import { initialsOf } from './initials'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 
@@ -72,10 +71,7 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
                     href={`/inbox?c=${q.conversationId}`}
                     className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
-                    <Avatar>
-                      {q.avatarUrl ? <AvatarImage src={q.avatarUrl} alt="" /> : null}
-                      <AvatarFallback className="text-xs">{initialsOf(name)}</AvatarFallback>
-                    </Avatar>
+                    <InitialsAvatar id={q.contactPhone ?? q.conversationId} name={name} src={q.avatarUrl} className="size-8 text-[11px]" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{name}</p>
                       <p className="truncate text-xs text-muted-foreground">{q.preview || t('noPreview')}</p>

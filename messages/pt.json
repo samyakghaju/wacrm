@@ -42,7 +42,18 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
-    "followUps": "Contatar hoje"
+    "followUps": "Contatar hoje",
+    "groupMessages": "Mensagens",
+    "groupCustomers": "Clientes",
+    "groupAutomation": "Automação",
+    "hidePanel": "Ocultar painel do menu",
+    "showPanel": "Mostrar painel do menu",
+    "search": "Buscar",
+    "searchLabel": "Buscar contatos e páginas",
+    "topResults": "Melhores resultados",
+    "noResults": "Nada corresponde a “{query}”",
+    "resultPage": "Página",
+    "switchPage": "Trocar de página"
   },
   "Header": {
     "dashboard": "Painel",
@@ -584,7 +595,17 @@
       "toastBulkDeleted": "{count, plural, =1 {# contato excluído} other {# contatos excluídos}}",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Remover o filtro {name}",
-      "selectContact": "Selecionar {name}"
+      "selectContact": "Selecionar {name}",
+      "tagFolders": "Tags",
+      "folderCount": "{count, plural, =0 {Nenhum contato} =1 {1 contato} other {{count} contatos}}",
+      "folderHint": "Arraste contatos até uma tag para adicioná-la",
+      "toastTagged": "{count, plural, =1 {1 contato adicionado a {tag}} other {{count} contatos adicionados a {tag}}}",
+      "toastAlreadyTagged": "Já está em {tag}",
+      "toastTagFailed": "{count, plural, =1 {Não foi possível marcar 1 contato} other {Não foi possível marcar {count} contatos}}",
+      "undo": "Desfazer",
+      "toastUndoFailed": "Não foi possível desfazer",
+      "addTag": "Adicionar tag",
+      "dragCount": "{count, plural, =1 {1 contato} other {{count} contatos}}"
     },
     "form": {
       "addTitle": "Adicionar contato",

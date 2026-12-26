@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Settings as SettingsIcon,
+  User,
+} from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -17,26 +24,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
-
-const pageTitles: Record<string, string> = {
-  "/dashboard": "dashboard",
-  "/inbox": "inbox",
-  "/notifications": "notifications",
-  "/follow-ups": "followUps",
-  "/contacts": "contacts",
-  "/pipelines": "pipelines",
-  "/broadcasts": "broadcasts",
-  "/automations": "automations",
-  "/settings": "settings",
-};
-
-function getPageTitleKey(pathname: string): string {
-  if (pageTitles[pathname]) return pageTitles[pathname];
-  const match = Object.entries(pageTitles).find(([path]) =>
-    pathname.startsWith(path),
-  );
-  return match ? match[1] : "dashboard";
-}
+import { activeNav } from "@/components/layout/nav";
+import { useTranslations } from "next-intl";
 
 interface HeaderProps {
   /** Wired to the shell's drawer state. Used only on mobile — the
@@ -44,13 +33,20 @@ interface HeaderProps {
   onOpenSidebar?: () => void;
 }
 
-import { useTranslations } from "next-intl";
+const ROLE_LABEL = {
+  owner: "roleOwner",
+  admin: "roleAdmin",
+  agent: "roleAgent",
+  viewer: "roleViewer",
+} as const;
 
 export function Header({ onOpenSidebar }: HeaderProps) {
   const t = useTranslations("Header");
   const pathname = usePathname();
-  const { profile, signOut } = useAuth();
-  const titleKey = getPageTitleKey(pathname);
+  const tNav = useTranslations("Sidebar");
+  const { profile, account, accountRole, signOut } = useAuth();
+  const nav = activeNav(pathname);
+  const workspace = account?.name || tNav("title");
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
@@ -58,20 +54,63 @@ export function Header({ onOpenSidebar }: HeaderProps) {
     "U";
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
-      <div className="flex min-w-0 items-center gap-2">
-        {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-2.5 lg:pr-4">
+      <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenSidebar}
           aria-label={t("openMenu")}
-          className="flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="size-5" />
         </button>
-        <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
-          {t(titleKey as string)}
-        </h1>
+        <Link
+          href="/dashboard"
+          aria-label={tNav("dashboard")}
+          className="hidden size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-accent text-foreground lg:flex"
+        >
+          <MessageSquare className="size-4 fill-current" />
+        </Link>
+        <span
+          title={accountRole ? tNav(ROLE_LABEL[accountRole]) : undefined}
+          className="hidden max-w-56 truncate pl-1.5 text-sm font-semibold text-foreground lg:block"
+        >
+          {workspace}
+        </span>
+        <span aria-hidden className="hidden text-muted-foreground/50 lg:block">
+          /
+        </span>
+        {nav && nav.group.items.length > 1 ? (
+          <>
+            <span className="hidden text-sm text-muted-foreground md:block">
+              {tNav(nav.group.labelKey)}
+            </span>
+            <span aria-hidden className="hidden text-muted-foreground/50 md:block">
+              /
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={tNav("switchPage")}
+                className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-popup-open:bg-muted lg:h-8"
+              >
+                <span className="truncate">{tNav(nav.item.labelKey)}</span>
+                <ChevronDown className="size-3.5 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent sideOffset={6} className="min-w-48">
+                {nav.group.items.map((item) => (
+                  <DropdownMenuItem key={item.href} render={<Link href={item.href} />}>
+                    <item.icon className="size-4" />
+                    {tNav(item.labelKey)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ) : (
+          <span className="truncate px-2 text-sm font-semibold text-foreground">
+            {nav ? tNav(nav.item.labelKey) : null}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
