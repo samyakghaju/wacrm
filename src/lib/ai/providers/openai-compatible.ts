@@ -1,6 +1,6 @@
 import { AiError, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
-import { isGemini, outputOptions } from '../gemini'
+import { isGemini, modelPlan, outputOptions } from '../gemini'
 import {
   mergeConsecutive,
   normalizeUsage,
@@ -90,9 +90,28 @@ interface OpenAiCompatibleResponse {
   }
 }
 
+/** Trouble that another model may not have. A refused key or a wrong name is not. */
+const TRY_ANOTHER = new Set(['timeout', 'network_error', 'rate_limited', 'overloaded', 'empty_response'])
+
 export async function generateOpenAiCompatible(
   args: ProviderArgs,
 ): Promise<ProviderResult> {
+  const { models, timeoutMs } = modelPlan(args.baseUrl, args.model, args.timeoutMs)
+  let first: unknown
+  for (const model of models) {
+    try {
+      return await callModel({ ...args, model, timeoutMs })
+    } catch (err) {
+      // What went wrong with the chosen model is what the user can act on.
+      first ??= err
+      if (!(err instanceof AiError) || !TRY_ANOTHER.has(err.code)) break
+      if (models.length > 1) console.warn(`[ai] ${model} did not answer (${err.code})`)
+    }
+  }
+  throw first
+}
+
+async function callModel(args: ProviderArgs): Promise<ProviderResult> {
   const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
   const endpoint = normalizeOpenAiCompatibleBaseUrl(baseUrl ?? '')
   const name = isGemini(baseUrl) ? 'Google Gemini' : 'OpenAI-compatible provider'
@@ -133,7 +152,10 @@ export async function generateOpenAiCompatible(
     throw toNetworkError(err)
   }
 
-  if (!res.ok) throw await providerHttpError(name, res)
+  if (!res.ok) {
+    const err = await providerHttpError(name, res)
+    throw res.status >= 500 ? new AiError(err.message, { code: 'overloaded', status: err.status }) : err
+  }
 
   const data = (await res.json().catch(() => null)) as OpenAiCompatibleResponse | null
   const text = data?.choices?.[0]?.message?.content
