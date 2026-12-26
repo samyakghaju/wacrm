@@ -27,6 +27,7 @@ import {
 import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
+import { GEMINI_BASE_URL, GEMINI_KEY_URL, GEMINI_MODEL, isGemini } from '@/lib/ai/gemini';
 import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
@@ -130,14 +131,19 @@ export function AiConfig() {
 
   // Swap the model default when the provider changes, unless the user
   // typed a custom model.
-  const handleProviderChange = (next: AiProvider) => {
+  const handleProviderChange = (choice: AiProvider | 'gemini') => {
+    const next = choice === 'gemini' ? 'openai_compatible' : choice;
     setProvider(next);
+    if (choice === 'gemini') setBaseUrl(GEMINI_BASE_URL);
+    else if (isGemini(baseUrl)) setBaseUrl('');
     const isDefaultModel =
       model === AI_PROVIDER_DEFAULT_MODEL.openai ||
       model === AI_PROVIDER_DEFAULT_MODEL.anthropic ||
       model === AI_PROVIDER_DEFAULT_MODEL.openai_compatible ||
+      model === GEMINI_MODEL ||
       model.trim() === '';
-    if (isDefaultModel) setModel(next === 'openai_compatible' ? '' : AI_PROVIDER_DEFAULT_MODEL[next]);
+    if (choice === 'gemini') setModel(GEMINI_MODEL);
+    else if (isDefaultModel) setModel(next === 'openai_compatible' ? '' : AI_PROVIDER_DEFAULT_MODEL[next]);
   };
 
   const keyPayload = () => (keyEdited ? apiKey.trim() : undefined);
@@ -257,6 +263,7 @@ export function AiConfig() {
   }
 
   const disabled = !canEdit || saving;
+  const gemini = provider === 'openai_compatible' && isGemini(baseUrl);
 
   return (
     <div>
@@ -286,18 +293,25 @@ export function AiConfig() {
               <div className="space-y-2">
                 <Label>{t('provider')}</Label>
                 <Select
-                  value={provider}
-                  onValueChange={(v) => handleProviderChange(v as AiProvider)}
+                  value={gemini ? 'gemini' : provider}
+                  onValueChange={(v) => handleProviderChange(v as AiProvider | 'gemini')}
                   disabled={disabled}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue>
+                      {gemini
+                        ? 'Google Gemini'
+                        : provider === 'openai_compatible'
+                          ? t('providerOpenAiCompatible')
+                          : PROVIDER_LABEL[provider]}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="openai">{PROVIDER_LABEL.openai}</SelectItem>
                     <SelectItem value="anthropic">
                       {PROVIDER_LABEL.anthropic}
                     </SelectItem>
+                    <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="openai_compatible">
                       {t('providerOpenAiCompatible')}
                     </SelectItem>
@@ -311,12 +325,12 @@ export function AiConfig() {
                   id="ai-model"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
-                  placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
+                  placeholder={gemini ? GEMINI_MODEL : AI_PROVIDER_DEFAULT_MODEL[provider]}
                   disabled={disabled}
                 />
               </div>
 
-              {provider === 'openai_compatible' && (
+              {provider === 'openai_compatible' && !gemini && (
                 <div className="space-y-2">
                   <Label htmlFor="ai-base-url">{t('baseUrl')}</Label>
                   <Input
@@ -380,6 +394,19 @@ export function AiConfig() {
                   {t('testKey')}
                 </Button>
               </div>
+              {gemini && (
+                <p className="text-xs text-muted-foreground">
+                  {t('geminiHint')}{' '}
+                  <a
+                    href={GEMINI_KEY_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary underline underline-offset-2"
+                  >
+                    {t('geminiGetKey')}
+                  </a>
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

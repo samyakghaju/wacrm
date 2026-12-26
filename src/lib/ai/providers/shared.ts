@@ -64,7 +64,9 @@ export async function providerHttpError(
 ): Promise<AiError> {
   let detail = ''
   try {
-    const body = (await res.json()) as { error?: { message?: string } | string }
+    const raw = await res.json()
+    // Google wraps its error in a list.
+    const body = (Array.isArray(raw) ? raw[0] : raw) as { error?: { message?: string } | string }
     detail =
       typeof body?.error === 'string'
         ? body.error

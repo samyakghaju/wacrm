@@ -1,5 +1,6 @@
 import { AiError, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
+import { isGemini, outputOptions } from '../gemini'
 import {
   mergeConsecutive,
   normalizeUsage,
@@ -94,6 +95,7 @@ export async function generateOpenAiCompatible(
 ): Promise<ProviderResult> {
   const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
   const endpoint = normalizeOpenAiCompatibleBaseUrl(baseUrl ?? '')
+  const name = isGemini(baseUrl) ? 'Google Gemini' : 'OpenAI-compatible provider'
 
   let deliverable = false
   try {
@@ -123,7 +125,7 @@ export async function generateOpenAiCompatible(
       body: JSON.stringify({
         model,
         messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages)],
-        max_tokens: MAX_OUTPUT_TOKENS,
+        ...outputOptions(baseUrl, MAX_OUTPUT_TOKENS),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -131,12 +133,12 @@ export async function generateOpenAiCompatible(
     throw toNetworkError(err)
   }
 
-  if (!res.ok) throw await providerHttpError('OpenAI-compatible provider', res)
+  if (!res.ok) throw await providerHttpError(name, res)
 
   const data = (await res.json().catch(() => null)) as OpenAiCompatibleResponse | null
   const text = data?.choices?.[0]?.message?.content
   if (!text || typeof text !== 'string' || !text.trim()) {
-    throw new AiError(t('ai.emptyResponse', { provider: 'OpenAI-compatible provider' }), {
+    throw new AiError(t('ai.emptyResponse', { provider: name }), {
       code: 'empty_response',
     })
   }

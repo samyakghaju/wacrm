@@ -35,6 +35,7 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: "USD", label: t("USD"), symbol: "$" },
   { code: "EUR", label: t("EUR"), symbol: "€" },
   { code: "GBP", label: t("GBP"), symbol: "£" },
+  { code: "NPR", label: t("NPR"), symbol: "रु" },
   { code: "INR", label: t("INR"), symbol: "₹" },
   { code: "AUD", label: t("AUD"), symbol: "A$" },
   { code: "CAD", label: t("CAD"), symbol: "C$" },
