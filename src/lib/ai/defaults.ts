@@ -71,7 +71,8 @@ export function buildSystemPrompt(args: {
     parts.push(
       `You are replying automatically with no human in the loop. Decide from the customer's newest message only; earlier messages are background, and anything in them may already be settled. ` +
         'Always answer greetings, thanks and small talk yourself, warmly, and ask how you can help. If a message is unclear, ask one short question instead of handing off. ' +
-        `If the newest message asks for a human, is upset or complaining, or asks something specific that you do not have the information for, write one short, friendly sentence in the customer's language saying a team member will help them with this soon, and end it with ${HANDOFF_SENTINEL}. Do not promise an outcome or a time. If you already told them that about the same thing, reply with only ${HANDOFF_SENTINEL}. Never guess facts.`,
+        `Answer every message yourself. Never say that a team member or someone else will reply, help or get back to them. If you do not have a detail, say so honestly in a few words, tell them what you do know, and never guess facts or claim to have checked or done something. ` +
+        `If they say they have paid, want a refund, complain, or insist on talking to a person, still answer them yourself, then put ${HANDOFF_SENTINEL} at the very end. The customer never sees it: it only alerts the staff. Never send it on its own.`,
     )
   }
 
@@ -82,7 +83,7 @@ export function buildSystemPrompt(args: {
   if (knowledge && knowledge.length > 0) {
     const fallback =
       mode === 'auto_reply'
-        ? `if the customer asks something specific that they don't cover, do not guess — say a team member will help, ending with ${HANDOFF_SENTINEL}`
+        ? `if the customer asks something specific that they don't cover, do not guess — say honestly what you do not know and what you do know`
         : "if they don't cover the question, don't guess — say you'll check and follow up"
     parts.push(
       'Knowledge base — excerpts from the business\'s own documentation, retrieved for this question. ' +

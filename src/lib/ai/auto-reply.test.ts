@@ -321,7 +321,7 @@ describe('dispatchInboundToAiReply — the AI provider is down', () => {
   const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
   const run = async () => {
     const done = dispatchInboundToAiReply(ARGS)
-    await vi.advanceTimersByTimeAsync(6_000)
+    await vi.advanceTimersByTimeAsync(16_000)
     await done
   }
   beforeEach(() => {
@@ -353,20 +353,21 @@ describe('dispatchInboundToAiReply — the AI provider is down', () => {
     expect(h.sendPush).not.toHaveBeenCalled()
   })
 
-  it('sends a holding message and an alert when it stays down', async () => {
+  it('tries three times, then alerts the staff without a filler message', async () => {
     customerSays('fee kati ho?')
     await run()
-    expect(h.generateReply).toHaveBeenCalledTimes(2)
-    expect(sentText()).toEqual([expect.stringContaining('chittai reply garcha')])
+    expect(h.generateReply).toHaveBeenCalledTimes(3)
+    expect(sentText()).toEqual([])
     expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 
-  it('does not retry a refused key, but does not go silent either', async () => {
+  it('does not retry a refused key, but alerts the staff', async () => {
     customerSays('fee kati ho?')
     h.generateReply.mockRejectedValue(new AiError('bad key', { code: 'invalid_key', status: 401 }))
     await run()
     expect(h.generateReply).toHaveBeenCalledTimes(1)
-    expect(sentText()).toHaveLength(1)
+    expect(sentText()).toEqual([])
+    expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -380,7 +381,7 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
   })
   const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
 
-  it('tells the customer, alerts everyone and stays awake', async () => {
+  it('answers the customer, alerts everyone and stays awake', async () => {
     h.generateReply.mockResolvedValue({ text: 'Hamro team le help garnu huncha.', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(sentText()).toEqual(['Hamro team le help garnu huncha.'])
@@ -393,10 +394,11 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
     expect(h.state.updatePayload).toEqual({ last_reply_at: null, awaiting_reply_since: expect.any(String) })
   })
 
-  it('says something even when the model gives no words', async () => {
+  it('sends no filler message when the model gives no words', async () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(sentText()).toEqual([expect.stringContaining('chittai reply garcha')])
+    expect(sentText()).toEqual([])
+    expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 
   it('alerts only the person chosen in settings', async () => {
@@ -404,14 +406,6 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.sendPush.mock.calls[0][2]).toEqual(['agent-7'])
-  })
-
-  it('does not send the same holding message twice running, but still alerts', async () => {
-    wantsDiscount({ role: 'assistant', content: 'Hajur 🙏 Team ko sathi le yaha chittai reply garcha.' })
-    h.generateReply.mockResolvedValue({ text: '', handoff: true })
-    await dispatchInboundToAiReply(ARGS)
-    expect(sentText()).toEqual([])
-    expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 
   it('answers normally on the next question', async () => {
@@ -467,5 +461,41 @@ describe('dispatchInboundToAiReply — the customer only says ok', () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.generateReply).not.toHaveBeenCalled()
     expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — a message without words', () => {
+  beforeEach(() => {
+    h.engineSendText.mockClear()
+    h.generateReply.mockClear()
+    h.sendPush.mockClear()
+    h.buildConversationContext.mockResolvedValue([])
+  })
+  const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
+
+  it('asks for text after a voice note, even as the first message', async () => {
+    await dispatchInboundToAiReply({ ...ARGS, wordless: 'voice' })
+    expect(sentText()).toEqual([expect.stringContaining('Voice message')])
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.sendPush).not.toHaveBeenCalled()
+  })
+  it('asks once about several photos, and alerts the staff', async () => {
+    await dispatchInboundToAiReply({ ...ARGS, wordless: 'file' })
+    h.buildConversationContext.mockResolvedValue([{ role: 'assistant', content: sentText()[0] }])
+    await dispatchInboundToAiReply({ ...ARGS, wordless: 'file' })
+    expect(sentText()).toHaveLength(1)
+    expect(h.sendPush).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('dispatchInboundToAiReply — the reply limit', () => {
+  it('keeps answering a long chat on the highest setting', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyMaxPerConversation: 20 }))
+    h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: false, ai_reply_count: 50 }
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'fee kati ho' }])
+    h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
+    h.engineSendText.mockClear()
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
   })
 })

@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { closingReply, GREETING_REPLY, HOLDING_REPLY, smallTalk } from './handoff'
+import { closingReply, FILE_REPLY, GREETING_REPLY, smallTalk, VOICE_REPLY } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -21,21 +21,26 @@ const t = getT('Handoff')
 
 /** Trouble that is often over a few seconds later. */
 const PASSING = new Set(['timeout', 'network_error', 'rate_limited', 'overloaded', 'empty_response'])
-const RETRY_AFTER_MS = 5_000
+const RETRY_AFTER_MS = [5_000, 10_000]
 
-/** The model's answer, or no text at all if the provider is down: the caller then
- *  answers without it, because silence looks like being ignored. */
+/** The highest limit the settings allow means "keep answering". A far-off stop remains,
+ *  so two bots cannot talk to each other for ever. */
+const TOP_SETTING = 20
+const KEEP_ANSWERING = 200
+
+/** The model's answer, or no text at all if the provider stays down. */
 async function answerOrNothing(args: Parameters<typeof generateReply>[0]) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await generateReply(args)
     } catch (err) {
       console.error(`[ai auto-reply] no answer, attempt ${attempt}:`, err)
-      const again = attempt === 1 && err instanceof AiError && PASSING.has(err.code) &&
+      const wait = RETRY_AFTER_MS[attempt - 1]
+      const again = wait !== undefined && err instanceof AiError && PASSING.has(err.code) &&
         // A hello has a ready answer; do not make them wait for it.
         !smallTalk(latestUserMessage(args.messages))
       if (!again) return { text: '', handoff: false, usage: null }
-      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS))
+      await new Promise((resolve) => setTimeout(resolve, wait))
     }
   }
 }
@@ -52,6 +57,8 @@ interface DispatchArgs {
    *  a typing indicator (which also marks it read) is shown while the
    *  reply is generated. Optional so older callers keep working. */
   inboundMessageId?: string
+  /** Set when the message has no words: a voice note, or a photo or other file. */
+  wordless?: 'voice' | 'file'
 }
 
 /**
@@ -117,9 +124,51 @@ export async function dispatchInboundToAiReply(
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+    const maxReplies =
+      config.autoReplyMaxPerConversation >= TOP_SETTING ? KEEP_ANSWERING : config.autoReplyMaxPerConversation
+    if (conv.ai_reply_count >= maxReplies) return
 
     const messages = await buildConversationContext(db, conversationId)
+
+    // Atomically claim a reply slot: the cap check + increment happen in
+    // one UPDATE, so concurrent inbounds can never overshoot the cap. If
+    // another inbound just took the last slot, `claimed` is false and we
+    // skip the send. (We consume a slot slightly before the send lands —
+    // fail-safe: under-reply rather than over-reply.)
+    const claimAndSend = async (text: string): Promise<boolean> => {
+      const { data: claimed, error } = await db.rpc('claim_ai_reply_slot', {
+        conversation_id: conversationId,
+        max_replies: maxReplies,
+      })
+      // A real error here (vs. losing the cap race) is almost always a
+      // deploy issue — e.g. `claim_ai_reply_slot` not EXECUTE-able by the
+      // service role, or the migration not applied. Log it loudly: a
+      // silent return makes "auto-reply never fires" undiagnosable.
+      if (error) console.error('[ai auto-reply] claim_ai_reply_slot failed:', error)
+      if (claimed !== true) return false
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text,
+        aiGenerated: true,
+      })
+      return true
+    }
+
+    if (args.wordless) {
+      if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
+      const ask = args.wordless === 'voice' ? VOICE_REPLY : FILE_REPLY
+      // Five photos in a row need one answer.
+      if (messages.at(-1)?.content !== ask) await claimAndSend(ask)
+      // It may be a payment screenshot, which only a person can check.
+      if (args.wordless === 'file') {
+        await askForPerson(db, config.handoffAgentId, { accountId, conversationId, contactId, messages })
+      }
+      return
+    }
+
     if (messages.length === 0) return
 
     // Only "ok" or "thanks" since our last message: close once, then stay silent.
@@ -127,20 +176,7 @@ export async function dispatchInboundToAiReply(
     if (closing === '') return
     if (closing) {
       if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
-      const { data: claimed, error } = await db.rpc('claim_ai_reply_slot', {
-        conversation_id: conversationId,
-        max_replies: config.autoReplyMaxPerConversation,
-      })
-      if (error) console.error('[ai auto-reply] claim_ai_reply_slot failed:', error)
-      if (claimed !== true) return
-      await engineSendText({
-        accountId,
-        userId: configOwnerUserId,
-        conversationId,
-        contactId,
-        text: closing,
-        aiGenerated: true,
-      })
+      await claimAndSend(closing)
       return
     }
 
@@ -204,17 +240,12 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    // The model wants a person, though never for a hello or a thank-you. The customer
-    // is told so and the bot stays awake for their next question: silence here used
-    // to look like being ignored.
+    // The model answers everything itself; a handoff only alerts the staff, and never
+    // for a hello or a thank-you. With no answer at all the staff are alerted too.
     const talk = handoff || !text ? smallTalk(latestUserMessage(messages)) : null
     if (talk === 'thanks') return
     const needsPerson = (handoff || !text) && !talk
-    let reply = text || (talk ? GREETING_REPLY : HOLDING_REPLY)
-    if (needsPerson && messages.findLast((m) => m.role === 'assistant')?.content === reply) {
-      // Already told; do not repeat ourselves.
-      reply = ''
-    }
+    const reply = text || (talk ? GREETING_REPLY : '')
 
     if (
       inboundMessageId &&
@@ -228,36 +259,7 @@ export async function dispatchInboundToAiReply(
       return
     }
 
-    // Atomically claim a reply slot: the cap check + increment happen in
-    // one UPDATE, so concurrent inbounds can never overshoot the cap. If
-    // another inbound just took the last slot, `claimed` is false and we
-    // skip the send. (We consume a slot slightly before the send lands —
-    // fail-safe: under-reply rather than over-reply.)
-    const { data: claimed, error: claimErr } = await db.rpc(
-      'claim_ai_reply_slot',
-      {
-        conversation_id: conversationId,
-        max_replies: config.autoReplyMaxPerConversation,
-      },
-    )
-    if (claimErr) {
-      // A real error here (vs. losing the cap race) is almost always a
-      // deploy issue — e.g. `claim_ai_reply_slot` not EXECUTE-able by the
-      // service role, or the migration not applied. Log it loudly: a
-      // silent return makes "auto-reply never fires" undiagnosable.
-      console.error('[ai auto-reply] claim_ai_reply_slot failed:', claimErr)
-      return
-    }
-    if (claimed !== true) return
-
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text: reply,
-      aiGenerated: true,
-    })
+    if (!(await claimAndSend(reply))) return
     if (needsPerson) {
       await askForPerson(db, config.handoffAgentId, { accountId, conversationId, contactId, messages })
     }
@@ -266,7 +268,7 @@ export async function dispatchInboundToAiReply(
   }
 }
 
-/** Put the chat back under "Reply now" (our holding message just ended the wait) and
+/** Put the chat back under "Reply now" (our own answer just ended the wait) and
  *  alert the person chosen in the AI settings, or everyone. */
 async function askForPerson(
   db: ReturnType<typeof supabaseAdmin>,

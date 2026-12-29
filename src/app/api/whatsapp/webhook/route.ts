@@ -964,12 +964,21 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
+  // A voice note or file without words still gets an answer. Stickers and reactions do not.
+  const wordless = inboundText.trim()
+    ? undefined
+    : message.type === 'audio'
+      ? ('voice' as const)
+      : ['image', 'video', 'document'].includes(message.type)
+        ? ('file' as const)
+        : undefined
+
+  // AI auto-reply. Runs only for inbound the deterministic
   // flow runner did NOT consume (flows win over the LLM), and only when
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  if (!contentConsumed && !interactiveReplyId && (inboundText.trim() || wordless)) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
@@ -978,6 +987,7 @@ async function processMessage(
       // Lets the bot show "typing…" (and mark the message read) while
       // the reply is generated.
       inboundMessageId: message.id,
+      wordless,
     })
   }
 
