@@ -1,3 +1,4 @@
+import { tagWaitingForDate } from '@/lib/contacts/batch-date'
 import { supabaseAdmin } from './admin-client'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
@@ -226,7 +227,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text, handoff, usage } = await answerOrNothing({
+    const { text, handoff, usage, waitsForDate } = await answerOrNothing({
       config,
       systemPrompt,
       messages,
@@ -245,6 +246,14 @@ export async function dispatchInboundToAiReply(
       model: config.model,
       usage,
     })
+
+    if (waitsForDate) {
+      try {
+        await tagWaitingForDate(db, { accountId, userId: configOwnerUserId, contactIds: [contactId] })
+      } catch (err) {
+        console.error('[ai auto-reply] saving the batch-date request failed:', err)
+      }
+    }
 
     // The model answers everything itself; a handoff only alerts the staff, and never
     // for a hello or a thank-you. With no answer at all the staff are alerted too.

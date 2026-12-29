@@ -62,6 +62,8 @@ export interface GenerateResult {
   text: string
   /** True when the model asked to hand off to a human (auto-reply mode). */
   handoff: boolean
+  /** The customer should hear when the next batch date is fixed. */
+  waitsForDate?: boolean
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
 }

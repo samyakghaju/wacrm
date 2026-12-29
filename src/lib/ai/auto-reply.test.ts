@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
   sendPush: vi.fn(),
+  tagWaitingForDate: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -33,6 +34,7 @@ vi.mock('@/lib/flows/meta-send', () => ({
 vi.mock('@/lib/whatsapp/meta-api', () => ({
   sendTypingIndicator: h.sendTypingIndicator,
 }))
+vi.mock('@/lib/contacts/batch-date', () => ({ tagWaitingForDate: h.tagWaitingForDate }))
 vi.mock('@/lib/push/send', () => ({ sendPush: h.sendPush }))
 vi.mock('./admin-client', () => ({
   supabaseAdmin: () => ({
@@ -526,5 +528,26 @@ describe('dispatchInboundToAiReply — the unread number', () => {
     h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.updatePayload).toBeNull()
+  })
+})
+
+describe('dispatchInboundToAiReply — waiting for the batch date', () => {
+  beforeEach(() => {
+    h.tagWaitingForDate.mockReset()
+    h.engineSendText.mockClear()
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'date fix bhayepachi vannu hola' }])
+  })
+
+  it('saves the person and still answers, even when saving fails', async () => {
+    h.tagWaitingForDate.mockRejectedValue(new Error('down'))
+    h.generateReply.mockResolvedValue({ text: 'Hus hajur', handoff: false, waitsForDate: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.tagWaitingForDate.mock.calls[0][1]).toEqual({ accountId: 'acct-1', userId: 'user-1', contactIds: ['contact-1'] })
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+  it('saves nobody else', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Chittai start hudai cha.', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.tagWaitingForDate).not.toHaveBeenCalled()
   })
 })

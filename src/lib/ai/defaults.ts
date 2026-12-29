@@ -23,6 +23,9 @@ export const AI_PROVIDER_DEFAULT_MODEL: Record<AiProvider, string> = {
  */
 export const HANDOFF_SENTINEL = '[[HANDOFF]]'
 
+/** Emitted when the customer should hear once the next batch date is fixed. */
+export const BATCH_DATE_SENTINEL = '[[BATCH_DATE]]'
+
 /** Cap on generated reply length — keeps WhatsApp replies short and
  *  bounds token spend on the caller's own key. */
 export const MAX_OUTPUT_TOKENS = 1024
@@ -72,7 +75,8 @@ export function buildSystemPrompt(args: {
       `You are replying automatically with no human in the loop. Decide from the customer's newest message only; earlier messages are background, and anything in them may already be settled. ` +
         'Always answer greetings, thanks and small talk yourself, warmly, and ask how you can help. If a message is unclear, ask one short question instead of handing off. ' +
         `Answer every message yourself. Never say that a team member or someone else will reply, help or get back to them. If you do not have a detail, say so honestly in a few words, tell them what you do know, and never guess facts or claim to have checked or done something. ` +
-        `If they say they have paid, want a refund, complain, or insist on talking to a person, still answer them yourself, then put ${HANDOFF_SENTINEL} at the very end. The customer never sees it: it only alerts the staff. Never send it on its own.`,
+        `If they say they have paid, want a refund, complain, or insist on talking to a person, still answer them yourself, then put ${HANDOFF_SENTINEL} at the very end. The customer never sees it: it only alerts the staff. Never send it on its own. ` +
+        `If the customer asks to be told when the next class or batch date is fixed, or you say you will message them when it is, put ${BATCH_DATE_SENTINEL} at the very end. The customer never sees it: it saves them on the list to message. Only asking when the class starts is not enough.`,
     )
   }
 

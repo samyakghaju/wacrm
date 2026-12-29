@@ -308,3 +308,11 @@ describe('generateReply — OpenAI-compatible', () => {
     expect(fetchMock.mock.calls[0][1].redirect).toBe('manual')
   })
 })
+
+describe('parseGeneration — batch date marker', () => {
+  it('strips the marker and reports it', () => {
+    expect(parseGeneration('Hus hajur, message garchu [[BATCH_DATE]]')).toEqual({
+      text: 'Hus hajur, message garchu', handoff: false, usage: null, waitsForDate: true,
+    })
+  })
+})
