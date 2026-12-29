@@ -499,3 +499,16 @@ describe('dispatchInboundToAiReply — the reply limit', () => {
     expect(h.engineSendText).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('dispatchInboundToAiReply — answering late', () => {
+  it('ignores what we sent after the question', async () => {
+    h.buildConversationContext.mockResolvedValue([
+      { role: 'user', content: 'fee kati ho' },
+      { role: 'assistant', content: 'Namaste! Hamro team le chittai reply garne cha.' },
+    ])
+    h.generateReply.mockClear()
+    h.generateReply.mockResolvedValue({ text: 'Online ki physical?', handoff: false })
+    await dispatchInboundToAiReply({ ...ARGS, late: true })
+    expect(h.generateReply.mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'fee kati ho' }])
+  })
+})

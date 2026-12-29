@@ -59,6 +59,8 @@ interface DispatchArgs {
   inboundMessageId?: string
   /** Set when the message has no words: a voice note, or a photo or other file. */
   wordless?: 'voice' | 'file'
+  /** Answering later: what we sent since (a welcome, a filler line) was no answer. */
+  late?: boolean
 }
 
 /**
@@ -129,6 +131,7 @@ export async function dispatchInboundToAiReply(
     if (conv.ai_reply_count >= maxReplies) return
 
     const messages = await buildConversationContext(db, conversationId)
+    if (args.late) while (messages.at(-1)?.role === 'assistant') messages.pop()
 
     // Atomically claim a reply slot: the cap check + increment happen in
     // one UPDATE, so concurrent inbounds can never overshoot the cap. If
