@@ -56,6 +56,42 @@ export async function GET() {
   }
 }
 
+/** PATCH: clear the unread number on chats the AI has already answered. */
+export async function PATCH() {
+  try {
+    const { accountId } = await requireRole('agent')
+    const db = supabaseAdmin()
+    const { data, error } = await db
+      .from('conversations')
+      .select('id')
+      .eq('account_id', accountId)
+      .gt('unread_count', 0)
+      .limit(500)
+    if (error) throw error
+    const ids = ((data ?? []) as { id: string }[]).map((c) => c.id)
+    let cleared = 0
+    for (let i = 0; i < ids.length; i += 20) {
+      await Promise.all(
+        ids.slice(i, i + 20).map(async (id) => {
+          const { data: last } = await db
+            .from('messages')
+            .select('ai_generated')
+            .eq('conversation_id', id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          if (!last?.ai_generated) return
+          const { error: upErr } = await db.from('conversations').update({ unread_count: 0 }).eq('id', id)
+          if (!upErr) cleared++
+        }),
+      )
+    }
+    return NextResponse.json({ unread: ids.length, cleared })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}
+
 /** POST { conversation_id }: have the AI answer one waiting chat. */
 export async function POST(request: Request) {
   try {

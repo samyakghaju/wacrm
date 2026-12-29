@@ -391,7 +391,7 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
       undefined,
     )
     // Back under "Reply now", and neither paused nor assigned: both would silence the bot.
-    expect(h.state.updatePayload).toEqual({ last_reply_at: null, awaiting_reply_since: expect.any(String) })
+    expect(h.state.updatePayload).toEqual({ unread_count: 0, last_reply_at: null, awaiting_reply_since: expect.any(String) })
   })
 
   it('sends no filler message when the model gives no words', async () => {
@@ -430,7 +430,7 @@ describe('dispatchInboundToAiReply — hello is never handed over', () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Namaste') }))
-    expect(h.state.updatePayload).toBeNull()
+    expect(h.state.updatePayload).toEqual({ unread_count: 0 })
   })
 
   it('closes the chat, and stays awake, after a thank-you', async () => {
@@ -439,7 +439,7 @@ describe('dispatchInboundToAiReply — hello is never handed over', () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Welcome hajur 😊' }))
-    expect(h.state.updatePayload).toBeNull()
+    expect(h.state.updatePayload).toEqual({ unread_count: 0 })
   })
 })
 
@@ -510,5 +510,21 @@ describe('dispatchInboundToAiReply — answering late', () => {
     h.generateReply.mockResolvedValue({ text: 'Online ki physical?', handoff: false })
     await dispatchInboundToAiReply({ ...ARGS, late: true })
     expect(h.generateReply.mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'fee kati ho' }])
+  })
+})
+
+describe('dispatchInboundToAiReply — the unread number', () => {
+  beforeEach(() => h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'fee kati ho' }]))
+
+  it('is cleared once the AI has answered', async () => {
+    h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updatePayload).toEqual({ unread_count: 0 })
+  })
+  it('stays when nothing was sent', async () => {
+    h.state.claim = false
+    h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updatePayload).toBeNull()
   })
 })

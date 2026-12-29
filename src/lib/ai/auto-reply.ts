@@ -157,6 +157,9 @@ export async function dispatchInboundToAiReply(
         text,
         aiGenerated: true,
       })
+      // Answered, so no longer unread. A newer message counts itself again.
+      const { error: readErr } = await db.from('conversations').update({ unread_count: 0 }).eq('id', conversationId)
+      if (readErr) console.error('[ai auto-reply] clearing the unread count failed:', readErr.message)
       return true
     }
 
