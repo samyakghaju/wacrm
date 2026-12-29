@@ -357,7 +357,7 @@ describe('dispatchInboundToAiReply — the AI provider is down', () => {
     customerSays('fee kati ho?')
     await run()
     expect(h.generateReply).toHaveBeenCalledTimes(2)
-    expect(sentText()).toEqual([expect.stringContaining('Our team will help you')])
+    expect(sentText()).toEqual([expect.stringContaining('chittai reply garcha')])
     expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 
@@ -396,7 +396,7 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
   it('says something even when the model gives no words', async () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(sentText()).toEqual([expect.stringContaining('Our team will help you')])
+    expect(sentText()).toEqual([expect.stringContaining('chittai reply garcha')])
   })
 
   it('alerts only the person chosen in settings', async () => {
@@ -407,7 +407,7 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
   })
 
   it('does not send the same holding message twice running, but still alerts', async () => {
-    wantsDiscount({ role: 'assistant', content: 'Thank you for your message! 🙏 Our team will help you with this soon.' })
+    wantsDiscount({ role: 'assistant', content: 'Hajur 🙏 Team ko sathi le yaha chittai reply garcha.' })
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(sentText()).toEqual([])
@@ -439,12 +439,33 @@ describe('dispatchInboundToAiReply — hello is never handed over', () => {
     expect(h.state.updatePayload).toBeNull()
   })
 
-  it('stays quiet, and awake, after a thank-you', async () => {
+  it('closes the chat, and stays awake, after a thank-you', async () => {
     says('ok thanks')
     h.engineSendText.mockClear()
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Welcome hajur 😊' }))
     expect(h.state.updatePayload).toBeNull()
+  })
+})
+
+describe('dispatchInboundToAiReply — the customer only says ok', () => {
+  it('closes once without asking the model', async () => {
+    h.buildConversationContext.mockResolvedValue([
+      { role: 'assistant', content: 'Class 5 weeks ko ho.' },
+      { role: 'user', content: 'ok ok' },
+    ])
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hus hajur 🙏' }))
+  })
+  it('says nothing to the next ok', async () => {
+    h.buildConversationContext.mockResolvedValue([
+      { role: 'assistant', content: 'Hus hajur 🙏' },
+      { role: 'user', content: 'huss' },
+    ])
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
   })
 })

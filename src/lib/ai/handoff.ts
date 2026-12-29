@@ -45,24 +45,50 @@ function truncate(text: string, max: number): string {
 const HELLO = new Set(
   'hey heyy hi hii hiii hy hello helo hlo hllo hloo yo namaste namaskar namaskaram hola good morning afternoon evening day'.split(' '),
 )
-const THANKS = new Set('ok okay okey k thanks thank you thankyou thx tq ty dhanyabad dhanyabaad welcome hus huss hunxa huncha'.split(' '))
-const FILLER = new Set('sir madam mam maam dai didi bro there everyone all hajur ji guys team'.split(' '))
+const THANKS = new Set('ok okk okay okey oky k thanks thank you thankyou thx tq ty dhanyabad dhanyabaad welcome hus huss hunxa huncha hunchha thik'.split(' '))
+const FILLER = new Set('sir madam mam maam dai didi bro there everyone all hajur hjr ji guys team miss la'.split(' '))
 
 /** Sent when the model tries to hand off somebody who only said hello. */
 export const GREETING_REPLY = 'Namaste! 🙏 How can we help you today?'
 
 /** Sent when the model asks for a person without saying so to the customer. */
-export const HOLDING_REPLY = 'Thank you for your message! 🙏 Our team will help you with this soon.'
+export const HOLDING_REPLY = 'Hajur 🙏 Team ko sathi le yaha chittai reply garcha.'
 
 /** Whether a message is nothing but a greeting, or nothing but thanks / ok / an emoji. */
 export function smallTalk(message: string | null | undefined): 'greeting' | 'thanks' | null {
   const text = (message ?? '').trim()
   if (!text || text.includes('?')) return null
-  const words = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+  const words = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
+    .replace(/\bthik (cha|chha|xa)\b/g, 'thik')
+    .replace(/([a-z])\1{2,}/g, '$1$1')
+    .split(/\s+/)
+    .filter(Boolean)
   if (!words.length) return /\p{Extended_Pictographic}/u.test(text) ? 'thanks' : null
   if (words.length > 5) return null
   if (text.startsWith('नमस्') && words.length <= 2) return 'greeting'
   if (!words.every((w) => HELLO.has(w) || THANKS.has(w) || FILLER.has(w))) return null
   if (words.some((w) => HELLO.has(w))) return 'greeting'
   return words.some((w) => THANKS.has(w)) ? 'thanks' : null
+}
+
+const CLOSING_OK = 'Hus hajur 🙏'
+const CLOSING_THANKS = 'Welcome hajur 😊'
+
+/**
+ * What to say when the customer has only said ok / thanks since our last message:
+ * one short closing line, then nothing ('') until they write something real.
+ * Null means it is not the end of the chat and the model should answer.
+ */
+export function closingReply(messages: ChatMessage[]): string | null {
+  const lastOurs = messages.findLastIndex((m) => m.role === 'assistant')
+  const since = messages.slice(lastOurs + 1)
+  if (lastOurs < 0 || !since.length || !since.every((m) => smallTalk(m.content) === 'thanks')) return null
+  const ours = messages[lastOurs].content
+  if (ours === CLOSING_OK || ours === CLOSING_THANKS) return ''
+  const said = since.map((m) => m.content).join(' ')
+  // "Huncha" to a question of ours is a yes, not a goodbye.
+  if (ours.includes('?') && /\bhun(xa|cha|chha)\b/i.test(said)) return null
+  return /\b(thank|thx|tq|ty|dhanya)/i.test(said) ? CLOSING_THANKS : CLOSING_OK
 }

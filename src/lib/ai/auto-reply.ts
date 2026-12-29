@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { GREETING_REPLY, HOLDING_REPLY, smallTalk } from './handoff'
+import { closingReply, GREETING_REPLY, HOLDING_REPLY, smallTalk } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -121,6 +121,28 @@ export async function dispatchInboundToAiReply(
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
+
+    // Only "ok" or "thanks" since our last message: close once, then stay silent.
+    const closing = closingReply(messages)
+    if (closing === '') return
+    if (closing) {
+      if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
+      const { data: claimed, error } = await db.rpc('claim_ai_reply_slot', {
+        conversation_id: conversationId,
+        max_replies: config.autoReplyMaxPerConversation,
+      })
+      if (error) console.error('[ai auto-reply] claim_ai_reply_slot failed:', error)
+      if (claimed !== true) return
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: closing,
+        aiGenerated: true,
+      })
+      return
+    }
 
     // Account-wide throttle on the shared BYO key. The per-conversation
     // cap bounds one thread; this bounds a burst across many threads (a

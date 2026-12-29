@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildHandoffSummary, smallTalk } from './handoff'
+import { buildHandoffSummary, closingReply, smallTalk } from './handoff'
 
 describe('buildHandoffSummary', () => {
   it('notes the reply count and quotes the last customer message', () => {
@@ -70,9 +70,29 @@ describe('smallTalk', () => {
     for (const m of ['hey', 'Hey!', 'HI sir', 'hello there', 'Namaste 🙏', 'good morning', 'नमस्ते']) expect(smallTalk(m)).toBe('greeting')
   })
   it('knows plain thanks, ok and emoji', () => {
-    for (const m of ['ok', 'Thank you!', 'thanks dai', '👍']) expect(smallTalk(m)).toBe('thanks')
+    for (const m of ['ok', 'Thank you!', 'thanks dai', '👍', 'ok ok', 'Okkkk', 'Huss', 'Huss hunxa miss', 'thik xa', 'Thik chha']) expect(smallTalk(m)).toBe('thanks')
   })
   it('leaves anything with a question or a request alone', () => {
-    for (const m of ['hi fee kati ho', 'hey?', 'hello I want a refund', 'ok call me', '123', 'sir', '', null]) expect(smallTalk(m)).toBeNull()
+    for (const m of ['hi fee kati ho', 'hey?', 'hello I want a refund', 'ok call me', 'k cha', '123', 'sir', '', null]) expect(smallTalk(m)).toBeNull()
+  })
+})
+
+describe('closingReply', () => {
+  const us = (content: string) => ({ role: 'assistant' as const, content })
+  const them = (content: string) => ({ role: 'user' as const, content })
+
+  it('closes once after ok or thanks', () => {
+    expect(closingReply([us('Class 5 weeks ko ho.'), them('ok ok')])).toBe('Hus hajur 🙏')
+    expect(closingReply([us('Class 5 weeks ko ho.'), them('ok'), them('thank you')])).toBe('Welcome hajur 😊')
+  })
+  it('then stays silent', () => {
+    expect(closingReply([us('Hus hajur 🙏'), them('huss')])).toBe('')
+    expect(closingReply([us('Hus hajur 🙏'), them('huss'), them('thanks')])).toBe('')
+  })
+  it('leaves real questions, unanswered ones and a yes to the model', () => {
+    expect(closingReply([us('Hus hajur 🙏'), them('fee kati ho')])).toBeNull()
+    expect(closingReply([us('Hi'), them('fee kati ho'), them('ok')])).toBeNull()
+    expect(closingReply([us('Join garne ho?'), them('huncha')])).toBeNull()
+    expect(closingReply([them('ok')])).toBeNull()
   })
 })
