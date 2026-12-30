@@ -2,5 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["bom1"],
   "git": { "deploymentEnabled": { "lead-follow-ups": false } },
-  "crons": [{ "path": "/api/follow-ups/daily", "schedule": "15 5 * * 1-5" }]
+  "crons": [
+    { "path": "/api/follow-ups/daily", "schedule": "15 5 * * 1-5" },
+    { "path": "/api/ai/catch-up", "schedule": "15 11 * * 1-5" },
+    { "path": "/api/ai/catch-up", "schedule": "0 12 * * 1-5" }
+  ]
 }
