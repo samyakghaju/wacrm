@@ -2426,6 +2426,10 @@
       "tokensPerDay": "Tokens per day",
       "byModel": "By model",
       "modelCalls": "{tokens} tok · {count, plural, =1 {# call} other {# calls}}",
+      "messagesLeft": "About {count, plural, =1 {# customer message} other {# customer messages}} left today",
+      "callsUsed": "{used} of {limit} free AI calls used",
+      "modelLeft": "{used} of {limit} used, {left} left",
+      "freeHint": "Starts again at {time}. This is an estimate: each customer message takes about two AI calls, and calls that fail are not counted here.",
       "partialWindow": "Showing a partial window — usage is high enough that only the most recent records are summarized here."
     }
   },

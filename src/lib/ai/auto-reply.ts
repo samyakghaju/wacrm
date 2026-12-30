@@ -7,6 +7,7 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { closingReply, FILE_REPLY, GREETING_REPLY, smallTalk, VOICE_REPLY } from './handoff'
 import { logAiUsage } from './usage'
+import { withoutTeamPromises } from './no-team'
 import { latestUserMessage } from './query'
 import {
   engineSendText,
@@ -16,7 +17,7 @@ import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 import { sendPush } from '@/lib/push/send'
-import { AiError, type ChatMessage } from './types'
+import { AiError, type ChatMessage, type GenerateResult } from './types'
 
 const t = getT('Handoff')
 
@@ -30,7 +31,7 @@ const TOP_SETTING = 20
 const KEEP_ANSWERING = 200
 
 /** The model's answer, or no text at all if the provider stays down. */
-async function answerOrNothing(args: Parameters<typeof generateReply>[0]) {
+async function answerOrNothing(args: Parameters<typeof generateReply>[0]): Promise<GenerateResult> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await generateReply(args)
@@ -227,7 +228,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text, handoff, usage, waitsForDate } = await answerOrNothing({
+    const { text: answer, handoff, usage, waitsForDate, model } = await answerOrNothing({
       config,
       systemPrompt,
       messages,
@@ -243,9 +244,10 @@ export async function dispatchInboundToAiReply(
       conversationId,
       mode: 'auto_reply',
       provider: config.provider,
-      model: config.model,
+      model: model ?? config.model,
       usage,
     })
+    const text = withoutTeamPromises(answer)
 
     if (waitsForDate) {
       try {

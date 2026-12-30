@@ -53,6 +53,8 @@ export interface AiUsage {
 /** Raw text + usage a provider adapter returns before handoff parsing. */
 export interface ProviderResult {
   text: string
+  /** The model that answered, when it may not be the chosen one. */
+  model?: string
   usage: AiUsage | null
 }
 
@@ -64,6 +66,8 @@ export interface GenerateResult {
   handoff: boolean
   /** The customer should hear when the next batch date is fixed. */
   waitsForDate?: boolean
+  /** The model that answered, when it may not be the chosen one. */
+  model?: string
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
 }

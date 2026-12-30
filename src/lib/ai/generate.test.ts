@@ -220,6 +220,7 @@ describe('generateReply — OpenAI-compatible', () => {
 
     expect(result).toEqual({
       text: 'Gateway reply',
+      model: 'llama-3.3-70b',
       handoff: false,
       usage: { promptTokens: 12, completionTokens: 4, totalTokens: 16 },
     })

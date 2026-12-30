@@ -384,9 +384,9 @@ describe('dispatchInboundToAiReply — a person is needed', () => {
   const sentText = () => h.engineSendText.mock.calls.map((c) => c[0].text)
 
   it('answers the customer, alerts everyone and stays awake', async () => {
-    h.generateReply.mockResolvedValue({ text: 'Hamro team le help garnu huncha.', handoff: true })
+    h.generateReply.mockResolvedValue({ text: 'Offer price nai ho. Hamro team le help garnu huncha.', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    expect(sentText()).toEqual(['Hamro team le help garnu huncha.'])
+    expect(sentText()).toEqual(['Offer price nai ho.'])
     expect(h.sendPush).toHaveBeenCalledWith(
       'acct-1',
       expect.objectContaining({ body: 'malai discount chahiyo', url: '/inbox?c=conv-1' }),

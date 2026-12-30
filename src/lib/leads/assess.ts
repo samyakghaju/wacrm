@@ -141,13 +141,13 @@ export async function assessLead(args: Args, now = new Date()): Promise<void> {
     if (!checkRateLimit(`ai-lead:${accountId}`, { limit: 20, windowMs: 60_000 }).success) return
 
     const model = isGemini(config.baseUrl) ? GEMINI_SORTING_MODEL : config.model
-    const { text, usage } = await generateReply({
+    const { text, usage, model: answeredBy } = await generateReply({
       config: { ...config, model },
       systemPrompt: assessmentPrompt(now),
       messages: asTranscript(messages),
       timeoutMs: TIMEOUT_MS,
     })
-    void logAiUsage(db, { accountId, conversationId, mode: 'auto_reply', provider: config.provider, model, usage })
+    void logAiUsage(db, { accountId, conversationId, mode: 'auto_reply', provider: config.provider, model: answeredBy ?? model, usage })
     const result = parseAssessment(text)
     if (!result) {
       console.warn('[leads] could not read the AI assessment')

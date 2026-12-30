@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { GEMINI_FREE_CALLS, GEMINI_TIME_ZONE } from '@/lib/ai/gemini'
 import { resolveTimeZone, zonedDayKey, zonedDayStart, zonedLastNDayKeys } from '@/lib/ai/usage-days'
 import { fetchPagesUpTo } from '@/lib/supabase/paged-query'
 import { getT } from '@/lib/i18n/translate'
@@ -126,7 +127,20 @@ export async function GET(request: Request) {
 
     const byModel = [...modelMap.values()].sort((a, b) => b.tokens - a.tokens)
 
+    // Only while the free Gemini models are in use; rows are newest first.
+    const today = zonedDayKey(new Date(), GEMINI_TIME_ZONE)
+    const usedToday = rows.filter((r) => zonedDayKey(r.created_at, GEMINI_TIME_ZONE) === today)
+    const free = rows[0]?.model in GEMINI_FREE_CALLS
+      ? {
+          resets_at: new Date(zonedDayStart(today, GEMINI_TIME_ZONE).getTime() + 24 * 3_600_000).toISOString(),
+          models: Object.entries(GEMINI_FREE_CALLS).map(([model, limit]) => ({
+            model, limit, used: usedToday.filter((r) => r.model === model).length,
+          })),
+        }
+      : null
+
     return NextResponse.json({
+      free,
       window_days: days,
       time_zone: timeZone,
       truncated,

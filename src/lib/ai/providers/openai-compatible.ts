@@ -172,6 +172,7 @@ async function callModel(args: ProviderArgs): Promise<ProviderResult> {
 
   return {
     text,
+    model,
     usage: normalizeUsage({
       prompt: data?.usage?.prompt_tokens,
       completion: data?.usage?.completion_tokens,

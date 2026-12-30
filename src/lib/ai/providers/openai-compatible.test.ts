@@ -128,6 +128,7 @@ describe('generateOpenAiCompatible', () => {
       })
       expect(result).toEqual({
         text: 'Local reply',
+        model: 'llama3.2',
         usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 },
       })
       expect(fetchMock).toHaveBeenCalledOnce()

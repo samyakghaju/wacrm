@@ -26,6 +26,7 @@ import { formatCompactNumber } from '@/lib/currency';
 import { parseISO } from 'date-fns';
 
 interface UsageResponse {
+  free: { resets_at: string; models: { model: string; limit: number; used: number }[] } | null;
   window_days: number;
   truncated: boolean;
   totals: {
@@ -153,6 +154,7 @@ export function AiUsageCard() {
           </div>
         ) : (
           <>
+            {data.free && <FreeToday free={data.free} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label={t('totalTokens')} value={formatCompactNumber(data.totals.total_tokens)} />
               <Stat label={t('llmCalls')} value={String(data.totals.calls)} />
@@ -222,6 +224,44 @@ export function AiUsageCard() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** A customer message takes two calls: one to answer, one to sort the lead. */
+const CALLS_PER_MESSAGE = 2;
+
+function FreeToday({ free }: { free: NonNullable<UsageResponse['free']> }) {
+  const t = useTranslations('Agents.usage');
+  const locale = useLocale();
+  const limit = free.models.reduce((n, m) => n + m.limit, 0);
+  const used = free.models.reduce((n, m) => n + Math.min(m.used, m.limit), 0);
+  const resets = new Date(free.resets_at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+
+  return (
+    <div className="space-y-3 rounded-md border border-border p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="text-lg font-semibold text-foreground">
+          {t('messagesLeft', { count: Math.floor((limit - used) / CALLS_PER_MESSAGE) })}
+        </p>
+        <p className="text-sm tabular-nums text-muted-foreground">{t('callsUsed', { used, limit })}</p>
+      </div>
+      <ul className="space-y-2">
+        {free.models.map((m) => (
+          <li key={m.model} className="text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 truncate">{m.model}</span>
+              <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                {t('modelLeft', { used: m.used, limit: m.limit, left: Math.max(0, m.limit - m.used) })}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full bg-primary" style={{ width: `${Math.min(100, (m.used / m.limit) * 100)}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">{t('freeHint', { time: resets })}</p>
+    </div>
   );
 }
 

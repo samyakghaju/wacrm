@@ -2426,6 +2426,10 @@
       "tokensPerDay": "Tokens por dia",
       "byModel": "Por modelo",
       "modelCalls": "{tokens} tok · {count, plural, =1 {# chamada} other {# chamadas}}",
+      "messagesLeft": "Restam cerca de {count, plural, =1 {# mensagem de cliente} other {# mensagens de clientes}} hoje",
+      "callsUsed": "{used} de {limit} chamadas de IA gratuitas usadas",
+      "modelLeft": "{used} de {limit} usadas, restam {left}",
+      "freeHint": "Reinicia às {time}. É uma estimativa: cada mensagem de cliente usa cerca de duas chamadas de IA, e as chamadas que falham não são contadas aqui.",
       "partialWindow": "Exibindo uma janela parcial — o uso é alto o suficiente para que apenas os registros mais recentes sejam resumidos aqui."
     }
   },

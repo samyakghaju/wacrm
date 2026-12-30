@@ -5,6 +5,9 @@ import { loadAiConfig } from '@/lib/ai/config'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
+import { supabaseAdmin } from '@/lib/ai/admin-client'
+import { withoutTeamPromises } from '@/lib/ai/no-team'
+import { logAiUsage } from '@/lib/ai/usage'
 import { latestUserMessage } from '@/lib/ai/query'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
 import { getT } from '@/lib/i18n/translate'
@@ -87,8 +90,12 @@ export async function POST(request: Request) {
       knowledge,
     })
 
-    const { text, handoff, waitsForDate } = await generateReply({ config, systemPrompt, messages })
-    return NextResponse.json({ reply: text, handoff, waitsForDate })
+    const { text, handoff, waitsForDate, usage, model } = await generateReply({ config, systemPrompt, messages })
+    // Tests use up the same daily allowance as customers.
+    void logAiUsage(supabaseAdmin(), {
+      accountId, conversationId: null, mode: 'draft', provider: config.provider, model: model ?? config.model, usage,
+    })
+    return NextResponse.json({ reply: withoutTeamPromises(text), handoff, waitsForDate })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

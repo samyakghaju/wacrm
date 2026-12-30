@@ -2426,6 +2426,10 @@
       "tokensPerDay": "일별 토큰",
       "byModel": "모델별",
       "modelCalls": "{tokens} 토큰 · 호출 {count}회",
+      "messagesLeft": "오늘 고객 메시지 약 {count, plural, other {#개}} 남음",
+      "callsUsed": "무료 AI 호출 {limit}회 중 {used}회 사용",
+      "modelLeft": "{limit}회 중 {used}회 사용, {left}회 남음",
+      "freeHint": "{time}에 초기화됩니다. 추정치입니다. 고객 메시지 하나에 AI 호출이 약 두 번 필요하며, 실패한 호출은 여기에 포함되지 않습니다.",
       "partialWindow": "일부 기간만 표시 중 — 사용량이 많아 최근 기록만 요약되었습니다."
     }
   },

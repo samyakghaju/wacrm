@@ -46,6 +46,7 @@ vi.mock('@/lib/auth/account', () => ({
 import { GET } from './route'
 
 type UsageBody = {
+  free: { resets_at: string; models: { used: number; limit: number }[] } | null
   truncated: boolean
   time_zone: string
   totals: { calls: number; total_tokens: number }
@@ -117,5 +118,21 @@ describe('GET /api/ai/usage', () => {
     const res = await get('days=1')
     expect(res.body.truncated).toBe(true)
     expect(res.body.totals.calls).toBe(10_000)
+  })
+
+  it('counts the free calls used since midnight in California', async () => {
+    vi.setSystemTime(new Date('2026-05-18T12:00:00Z'))
+    const used = (created_at: string, model: string) => ({ ...row(created_at), model })
+    h.rows = [
+      used('2026-05-18T10:00:00Z', 'gemini-3.5-flash-lite'),
+      used('2026-05-18T07:30:00Z', 'gemini-3.1-flash-lite'),
+      used('2026-05-18T06:30:00Z', 'gemini-3.5-flash-lite'),
+    ]
+    const { free } = (await get('days=7')).body
+    expect(free?.resets_at).toBe('2026-05-19T07:00:00.000Z')
+    expect(free?.models.map((m) => [m.used, m.limit])).toEqual([[1, 500], [1, 500], [0, 20], [0, 20]])
+
+    h.rows = [used('2026-05-18T10:00:00Z', 'claude-haiku-5-5')]
+    expect((await get('days=7')).body.free).toBeNull()
   })
 })
