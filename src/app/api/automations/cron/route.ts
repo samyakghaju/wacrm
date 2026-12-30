@@ -9,11 +9,18 @@ import {
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
 
+function same(supplied: string | null, expected: string): boolean {
+  const a = Buffer.from(supplied ?? '')
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
- * on a schedule (Vercel Cron / external pinger) — requires a shared
- * secret via the `x-cron-secret` header to match
- * `AUTOMATION_CRON_SECRET`.
+ * on a schedule. Vercel sends `CRON_SECRET` as a bearer token by itself
+ * (`vercel.json` calls this about every hour from 7 am to 10 pm in Nepal,
+ * so nobody gets a follow-up at night); an external pinger sends
+ * `AUTOMATION_CRON_SECRET` in the `x-cron-secret` header.
  *
  * The claim step (status = 'running') serves as a simple lock so
  * overlapping invocations don't double-process rows. Best-effort
@@ -21,19 +28,14 @@ import type { AutomationContext } from '@/lib/automations/engine'
  * two-step UPDATE-by-id.
  */
 export async function GET(request: Request) {
-  const expected = process.env.AUTOMATION_CRON_SECRET
-  if (!expected) {
+  const { AUTOMATION_CRON_SECRET, CRON_SECRET } = process.env
+  if (!AUTOMATION_CRON_SECRET && !CRON_SECRET) {
     return NextResponse.json({ error: 'cron not configured' }, { status: 503 })
   }
-  const supplied = request.headers.get('x-cron-secret') ?? ''
-  const suppliedBuf = Buffer.from(supplied)
-  const expectedBuf = Buffer.from(expected)
-  if (
-    suppliedBuf.length !== expectedBuf.length ||
-    !timingSafeEqual(suppliedBuf, expectedBuf)
-  ) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const allowed =
+    (AUTOMATION_CRON_SECRET && same(request.headers.get('x-cron-secret'), AUTOMATION_CRON_SECRET)) ||
+    (CRON_SECRET && same(request.headers.get('authorization'), `Bearer ${CRON_SECRET}`))
+  if (!allowed) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   // Close out wait_for_reply runs whose 24h reply window lapsed. The
   // webhook already refuses to resume them; this just settles their
