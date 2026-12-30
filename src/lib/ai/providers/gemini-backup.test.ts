@@ -33,14 +33,20 @@ it('moves to the backup when the chosen model is slow, busy or over its limit', 
   for (const trouble of [slow, busy, () => new Response('', { status: 429 })]) {
     call.mockReset().mockImplementationOnce(async () => trouble()).mockImplementation(async () => good())
     expect((await ask('gemini-3.5-flash-lite')).text).toBe('Namaste')
-    expect(tried()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.6-flash'])
+    expect(tried()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
   }
 })
 
-it('tries at most three models, then reports the first problem', async () => {
+it('goes past every used-up model', async () => {
+  call.mockImplementation(async () => new Response('', { status: 429 }))
+  await expect(ask('gemini-3.5-flash-lite')).rejects.toMatchObject({ code: 'rate_limited' })
+  expect(tried()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-3.6-flash'])
+})
+
+it('waits for at most three slow or busy models, then reports the first problem', async () => {
   call.mockImplementationOnce(async () => slow()).mockImplementation(async () => busy())
   await expect(ask('gemini-helium')).rejects.toMatchObject({ code: 'timeout' })
-  expect(tried()).toEqual(['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'])
+  expect(tried()).toEqual(['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
 })
 
 it('does not hide a refused key or a wrong model name', async () => {

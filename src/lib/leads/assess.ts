@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { loadAiConfig } from '@/lib/ai/config'
 import { buildConversationContext } from '@/lib/ai/context'
+import { GEMINI_SORTING_MODEL, isGemini } from '@/lib/ai/gemini'
 import { generateReply } from '@/lib/ai/generate'
 import { smallTalk } from '@/lib/ai/handoff'
 import { latestUserMessage } from '@/lib/ai/query'
@@ -139,13 +140,14 @@ export async function assessLead(args: Args, now = new Date()): Promise<void> {
     if (!messages.some((m) => m.role === 'user') || smallTalk(latestUserMessage(messages))) return
     if (!checkRateLimit(`ai-lead:${accountId}`, { limit: 20, windowMs: 60_000 }).success) return
 
+    const model = isGemini(config.baseUrl) ? GEMINI_SORTING_MODEL : config.model
     const { text, usage } = await generateReply({
-      config,
+      config: { ...config, model },
       systemPrompt: assessmentPrompt(now),
       messages: asTranscript(messages),
       timeoutMs: TIMEOUT_MS,
     })
-    void logAiUsage(db, { accountId, conversationId, mode: 'auto_reply', provider: config.provider, model: config.model, usage })
+    void logAiUsage(db, { accountId, conversationId, mode: 'auto_reply', provider: config.provider, model, usage })
     const result = parseAssessment(text)
     if (!result) {
       console.warn('[leads] could not read the AI assessment')

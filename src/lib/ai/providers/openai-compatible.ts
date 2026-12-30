@@ -90,6 +90,9 @@ interface OpenAiCompatibleResponse {
   }
 }
 
+/** How many slow or broken models to sit through. One that is used up says so at once and is not counted. */
+const MAX_TROUBLED = 3
+
 /** Trouble that another model may not have. A refused key or a wrong name is not. */
 const TRY_ANOTHER = new Set(['timeout', 'network_error', 'rate_limited', 'overloaded', 'empty_response'])
 
@@ -98,6 +101,7 @@ export async function generateOpenAiCompatible(
 ): Promise<ProviderResult> {
   const { models, timeoutMs } = modelPlan(args.baseUrl, args.model, args.timeoutMs)
   let first: unknown
+  let troubled = 0
   for (const model of models) {
     try {
       return await callModel({ ...args, model, timeoutMs })
@@ -106,6 +110,7 @@ export async function generateOpenAiCompatible(
       first ??= err
       if (!(err instanceof AiError) || !TRY_ANOTHER.has(err.code)) break
       if (models.length > 1) console.warn(`[ai] ${model} did not answer (${err.code})`)
+      if (err.code !== 'rate_limited' && ++troubled === MAX_TROUBLED) break
     }
   }
   throw first
