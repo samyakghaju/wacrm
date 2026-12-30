@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   sendTypingIndicator: vi.fn(),
   sendPush: vi.fn(),
   tagWaitingForDate: vi.fn(),
+  isOfficeHours: vi.fn(() => false),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -23,6 +24,7 @@ const h = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('./office-hours', () => ({ isOfficeHours: h.isOfficeHours }))
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
@@ -198,6 +200,19 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays quiet in office hours, unless someone asks for the answer', async () => {
+    h.engineSendText.mockClear()
+    h.isOfficeHours.mockReturnValue(true)
+    try {
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).not.toHaveBeenCalled()
+      await dispatchInboundToAiReply({ ...ARGS, late: true })
+      expect(h.engineSendText).toHaveBeenCalledOnce()
+    } finally {
+      h.isOfficeHours.mockReturnValue(false)
+    }
   })
 
   it('skips when AI is off / not configured', async () => {

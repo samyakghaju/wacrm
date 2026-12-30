@@ -541,6 +541,7 @@
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
       "activeText": "O assistente de IA está respondendo automaticamente",
+      "officeHoursText": "Horário de atendimento: a IA volta a responder às 17h",
       "takeOver": "Assumir",
       "resume": "Retomar IA",
       "tookOver": "Você assumiu esta conversa.",

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchAiAccountStatus } from "@/lib/ai/account-status-cache";
+import { isOfficeHours } from "@/lib/ai/office-hours";
 
 interface AiThreadBannerProps {
   conversationId: string;
@@ -131,7 +132,7 @@ export function AiThreadBanner({
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
         <span className="truncate font-medium text-foreground">
-          {t("activeText")}
+          {isOfficeHours() ? t("officeHoursText") : t("activeText")}
         </span>
       </div>
       <BannerButton onClick={() => toggle(true)} busy={busy} icon={Hand}>

@@ -541,6 +541,7 @@
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
       "activeText": "AI assistant is replying automatically",
+      "officeHoursText": "Office hours: the AI replies again at 5 pm",
       "takeOver": "Take over",
       "resume": "Resume AI",
       "tookOver": "You’ve taken over this chat.",

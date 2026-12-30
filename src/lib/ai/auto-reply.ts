@@ -8,6 +8,7 @@ import { buildSystemPrompt } from './defaults'
 import { closingReply, FILE_REPLY, GREETING_REPLY, smallTalk, VOICE_REPLY } from './handoff'
 import { logAiUsage } from './usage'
 import { withoutTeamPromises } from './no-team'
+import { isOfficeHours } from './office-hours'
 import { latestUserMessage } from './query'
 import {
   engineSendText,
@@ -74,6 +75,7 @@ interface DispatchArgs {
  * or slow LLM call must not affect the webhook's 200 to Meta.
  *
  * Eligibility gates (any → silent no-op):
+ *   - it is office hours, unless someone asked for this answer (`late`)
  *   - AI off / auto-reply disabled for the account
  *   - a human agent is assigned (they own the thread)
  *   - auto-reply was disabled for this conversation (prior handoff)
@@ -94,6 +96,8 @@ export async function dispatchInboundToAiReply(
     configOwnerUserId,
     inboundMessageId,
   } = args
+
+  if (!args.late && isOfficeHours()) return
 
   try {
     const db = supabaseAdmin()
