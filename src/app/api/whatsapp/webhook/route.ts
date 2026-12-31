@@ -26,6 +26,7 @@ import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { assessLead } from '@/lib/leads/assess'
+import { markBoughtIfConfirmed, tagPaymentProof } from '@/lib/leads/payment'
 import { removeLeadTags } from '@/lib/leads/tags'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
@@ -514,9 +515,12 @@ async function saveAppReply(echo: MessageEcho, phoneNumberId: string | undefined
     })
     .eq('id', conv.conversation.id)
   if (convError) console.error('[webhook] updating the chat after an app reply failed:', convError.message)
-  await removeLeadTags(db, { accountId, contactId: contact.id, tags: ['needs_person'] }).catch((err) =>
-    console.error('[webhook] removing the human-reply tag failed:', err)
-  )
+  try {
+    await removeLeadTags(db, { accountId, contactId: contact.id, tags: ['needs_person'] })
+    await markBoughtIfConfirmed(db, { accountId, userId: config.user_id, contactId: contact.id, text: contentText })
+  } catch (err) {
+    console.error('[webhook] updating the tags failed:', err)
+  }
 }
 
 async function handleStatusUpdate(
@@ -1079,6 +1083,12 @@ async function processMessage(
       inboundMessageId: message.id,
       wordless,
     })
+  }
+
+  if (message.type === 'image' || message.type === 'document') {
+    await tagPaymentProof(supabaseAdmin(), {
+      accountId, userId: configOwnerUserId, contactId: contactRecord.id, conversationId: conversation.id,
+    }).catch((err) => console.error('[webhook] tagging a payment screenshot failed:', err))
   }
 
   // Sort the lead after answering, so the customer never waits for it.

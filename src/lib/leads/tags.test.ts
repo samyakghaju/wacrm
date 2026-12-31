@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 const h = vi.hoisted(() => ({ resolve: vi.fn(), assign: vi.fn(), calls: [] as unknown[][], found: [] as { id: string }[] }))
 vi.mock('@/lib/contacts/resolve-import-tags', () => ({ resolveImportTagIds: h.resolve, assignImportedContactTags: h.assign }))
-import { addLeadTags, removeLeadTags } from './tags'
+import { addLeadTags, AI_TAGS, removeLeadTags, replacedTags } from './tags'
 
 const db = {
   from: (table: string) => {
@@ -35,4 +35,12 @@ it('takes a tag off this contact only', async () => {
   h.calls = []; h.found = []
   await removeLeadTags(db, { accountId: 'a', contactId: 'c', tags: ['needs_person'] })
   expect(h.calls.some((c) => c[1] === 'delete')).toBe(false)
+})
+
+it('keeps one of each pair, and never lets the AI add the call tag', () => {
+  expect(replacedTags(['online', 'nepse'])).toEqual(['physical'])
+  expect(replacedTags(['online', 'physical', 'experienced'])).toEqual(['beginner'])
+  expect(replacedTags([])).toEqual([])
+  expect(AI_TAGS).toContain('visit')
+  expect(AI_TAGS).not.toContain('call')
 })

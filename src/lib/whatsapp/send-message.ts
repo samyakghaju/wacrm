@@ -19,6 +19,7 @@
 // without duplicating ~250 lines of Meta plumbing.
 // ============================================================
 
+import { markBoughtIfConfirmed } from '@/lib/leads/payment';
 import { removeLeadTags } from '@/lib/leads/tags';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -528,8 +529,11 @@ export async function sendMessageToConversation(
   // A person has answered now. Best-effort.
   try {
     await removeLeadTags(supabaseAdmin(), { accountId, contactId: contact.id, tags: ['needs_person'] });
+    if (senderId && messageType === 'text') {
+      await markBoughtIfConfirmed(supabaseAdmin(), { accountId, userId: senderId, contactId: contact.id, text: persistedText });
+    }
   } catch (err) {
-    console.error('[send-message] removing the human-reply tag failed:', err);
+    console.error('[send-message] updating the tags failed:', err);
   }
 
   // Pause any active Flow run for this contact — the agent stepping in

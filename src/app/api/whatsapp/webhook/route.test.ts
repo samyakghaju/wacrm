@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   applyMessageStatus: vi.fn(),
   sendPush: vi.fn(),
   removeLeadTags: vi.fn(async () => {}),
+  markBought: vi.fn(async () => false),
+  tagProof: vi.fn(async () => {}),
   state: {
     conversationUpdates: [] as Record<string, unknown>[],
     // Result the message upsert's .select() resolves to. A genuine insert
@@ -278,6 +280,7 @@ vi.mock('@/lib/flows/engine', () => ({
 }))
 vi.mock('@/lib/leads/assess', () => ({ assessLead: vi.fn() }))
 vi.mock('@/lib/leads/tags', () => ({ removeLeadTags: h.removeLeadTags }))
+vi.mock('@/lib/leads/payment', () => ({ markBoughtIfConfirmed: h.markBought, tagPaymentProof: h.tagProof }))
 vi.mock('@/lib/ai/auto-reply', () => ({
   dispatchInboundToAiReply: h.dispatchInboundToAiReply,
 }))
@@ -1284,6 +1287,7 @@ describe('replies typed in the WhatsApp Business app', () => {
     })
     expect(h.state.conversationUpdates).toEqual([expect.objectContaining({ unread_count: 0, last_message_text: 'Office aaunu na' })])
     expect(h.removeLeadTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'acc-1', contactId: 'contact-1', tags: ['needs_person'] })
+    expect(h.markBought).toHaveBeenCalledWith(expect.anything(), { accountId: 'acc-1', userId: 'user-1', contactId: 'contact-1', text: 'Office aaunu na' })
     for (const f of [h.dispatchInboundToAiReply, h.dispatchInboundToFlows, h.runAutomationsForTrigger, h.sendPush]) expect(f).not.toHaveBeenCalled()
   })
 

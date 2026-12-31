@@ -33,6 +33,7 @@ export function officeDayNote(now = new Date()): string {
   const nepal = new Date(now.getTime() + NEPAL_OFFSET_MS)
   const next = new Date(nextOfficeDay(now))
   const isTomorrow = next.getTime() - Date.parse(nepal.toISOString().slice(0, 10)) === 86_400_000
-  return `It is now ${weekday(nepal)}, ${nepal.toISOString().slice(11, 16)}, in Nepal. ` +
+  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(nepal)
+  return `It is now ${weekday(nepal)}, ${date}, ${nepal.toISOString().slice(11, 16)}, in Nepal. ` +
     `The next office day is ${isTomorrow ? 'tomorrow, ' : ''}${weekday(next)}${isTomorrow ? '' : ', not tomorrow'}.`
 }
