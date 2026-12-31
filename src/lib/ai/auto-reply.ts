@@ -11,7 +11,9 @@ import { withoutTeamPromises } from './no-team'
 import { isOfficeHours } from './office-hours'
 import { latestUserMessage } from './query'
 import { splitReply } from './split-reply'
+import { paymentQrUrl } from './payment-qr'
 import {
+  engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
@@ -238,7 +240,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text: answer, handoff, usage, waitsForDate, model } = await answerOrNothing({
+    const { text: answer, handoff, usage, waitsForDate, sendsQr, model } = await answerOrNothing({
       config,
       systemPrompt,
       messages,
@@ -271,7 +273,7 @@ export async function dispatchInboundToAiReply(
     // for a hello or a thank-you. With no answer at all the staff are alerted too.
     const talk = handoff || !text ? smallTalk(latestUserMessage(messages)) : null
     if (talk === 'thanks') return
-    const needsPerson = (handoff || !text) && !talk
+    let needsPerson = (handoff || !text) && !talk
     const reply = text || (talk ? GREETING_REPLY : '')
 
     if (
@@ -287,6 +289,18 @@ export async function dispatchInboundToAiReply(
     }
 
     if (!(await claimAndSend(reply))) return
+    if (sendsQr) {
+      try {
+        await engineSendMedia({
+          accountId, userId: configOwnerUserId, conversationId, contactId,
+          kind: 'image', link: paymentQrUrl(), aiGenerated: true,
+        })
+      } catch (err) {
+        // They were just told about a QR they did not get, and they want to pay.
+        console.error('[ai auto-reply] sending the payment QR failed:', err)
+        needsPerson = true
+      }
+    }
     if (needsPerson) {
       await askForPerson(db, config.handoffAgentId, { accountId, conversationId, contactId, messages })
     }

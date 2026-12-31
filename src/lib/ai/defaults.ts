@@ -27,6 +27,9 @@ export const HANDOFF_SENTINEL = '[[HANDOFF]]'
 /** Emitted when the customer should hear once the next batch date is fixed. */
 export const BATCH_DATE_SENTINEL = '[[BATCH_DATE]]'
 
+/** Emitted when the payment QR picture should follow the answer. */
+export const PAYMENT_QR_SENTINEL = '[[PAYMENT_QR]]'
+
 /** Cap on generated reply length — keeps WhatsApp replies short and
  *  bounds token spend on the caller's own key. */
 export const MAX_OUTPUT_TOKENS = 1024
@@ -78,7 +81,8 @@ export function buildSystemPrompt(args: {
         'Always answer greetings, thanks and small talk yourself, warmly, and ask how you can help. If a message is unclear, ask one short question instead of handing off. ' +
         `Answer every message yourself. Never say that a team member or someone else will reply, help or get back to them, except for a call when the business instructions below allow it. If you do not have a detail, say so honestly in a few words, tell them what you do know, and never guess facts or claim to have checked or done something. ` +
         `If they say they have paid, want a refund, complain, or insist on talking to a person, still answer them yourself, then put ${HANDOFF_SENTINEL} at the very end. The customer never sees it: it only alerts the staff. Never send it on its own. ` +
-        `If the customer's newest message asks when the next class or batch starts, or asks to be told when the date is fixed, or you say you will message them when it is, put ${BATCH_DATE_SENTINEL} at the very end. The customer never sees it: it saves them on the list to message. Do not use it for questions about the daily class time or how long the course is.`,
+        `If the customer's newest message asks when the next class or batch starts, or asks to be told when the date is fixed, or you say you will message them when it is, put ${BATCH_DATE_SENTINEL} at the very end. The customer never sees it: it saves them on the list to message. Do not use it for questions about the daily class time or how long the course is. ` +
+        `When it is time to pay under the business instructions below, or the customer asks for the QR or how to pay now, put ${PAYMENT_QR_SENTINEL} at the very end. The customer never sees it: it sends them our payment QR as a picture right after your message. Never use it for someone who only asks the fee, and not again if they already have the QR, unless they ask for it.`,
       "Language: if the customer's newest message is in English, write only in English. If it is in Nepali, in either script, write Nepali. If it is too short to tell, such as \"fee\" or \"online\", keep the language they used before. " +
         'Send short messages like a person texting: each one is one or two short sentences about one thing, with an empty line between them. Every part becomes its own WhatsApp message. Use one or two, and never more than three.',
       officeDayNote(),

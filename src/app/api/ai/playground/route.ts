@@ -90,12 +90,12 @@ export async function POST(request: Request) {
       knowledge,
     })
 
-    const { text, handoff, waitsForDate, usage, model } = await generateReply({ config, systemPrompt, messages })
+    const { text, handoff, waitsForDate, sendsQr, usage, model } = await generateReply({ config, systemPrompt, messages })
     // Tests use up the same daily allowance as customers.
     void logAiUsage(supabaseAdmin(), {
       accountId, conversationId: null, mode: 'draft', provider: config.provider, model: model ?? config.model, usage,
     })
-    return NextResponse.json({ reply: withoutTeamPromises(text), handoff, waitsForDate })
+    return NextResponse.json({ reply: withoutTeamPromises(text), handoff, waitsForDate, sendsQr })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

@@ -66,6 +66,8 @@ export interface GenerateResult {
   handoff: boolean
   /** The customer should hear when the next batch date is fixed. */
   waitsForDate?: boolean
+  /** The payment QR should follow this answer. */
+  sendsQr?: boolean
   /** The model that answered, when it may not be the chosen one. */
   model?: string
   /** Provider token usage for this call, or null when unavailable. */

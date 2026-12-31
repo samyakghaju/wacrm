@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
+  engineSendMedia: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
   sendPush: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
+  engineSendMedia: h.engineSendMedia,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => ({
@@ -543,6 +545,33 @@ describe('dispatchInboundToAiReply — the unread number', () => {
     h.generateReply.mockResolvedValue({ text: 'NPR 18,000.', handoff: false })
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.updatePayload).toBeNull()
+  })
+})
+
+describe('dispatchInboundToAiReply — payment QR', () => {
+  beforeEach(() => {
+    h.engineSendMedia.mockReset()
+    h.engineSendText.mockClear()
+    h.sendPush.mockClear()
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'QR pathaunu na' }])
+  })
+
+  it('sends the QR after the message, only when asked to', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Yo QR bata pay garnu hola', handoff: false, sendsQr: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendMedia).toHaveBeenCalledTimes(1)
+    expect(h.engineSendMedia.mock.calls[0][0]).toMatchObject({ kind: 'image', link: expect.stringMatching(/^https:.*payment-qr\.png$/) })
+    expect(h.engineSendText.mock.invocationCallOrder[0]).toBeLessThan(h.engineSendMedia.mock.invocationCallOrder[0])
+    expect(h.sendPush).not.toHaveBeenCalled()
+    h.generateReply.mockResolvedValue({ text: 'Fee 18,000 ho', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendMedia).toHaveBeenCalledTimes(1)
+  })
+  it('alerts the staff when the QR could not be sent', async () => {
+    h.engineSendMedia.mockRejectedValue(new Error('down'))
+    h.generateReply.mockResolvedValue({ text: 'Yo QR bata pay garnu hola', handoff: false, sendsQr: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.sendPush).toHaveBeenCalledTimes(1)
   })
 })
 

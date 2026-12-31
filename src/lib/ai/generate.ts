@@ -6,7 +6,7 @@ import {
   type GenerateResult,
   type ProviderResult,
 } from './types'
-import { BATCH_DATE_SENTINEL, HANDOFF_SENTINEL, aiRequestTimeoutMs } from './defaults'
+import { BATCH_DATE_SENTINEL, HANDOFF_SENTINEL, PAYMENT_QR_SENTINEL, aiRequestTimeoutMs } from './defaults'
 import { generateOpenAi } from './providers/openai'
 import { generateOpenAiCompatible } from './providers/openai-compatible'
 import { generateAnthropic } from './providers/anthropic'
@@ -71,6 +71,10 @@ export function parseGeneration(
   usage: AiUsage | null = null,
 ): GenerateResult {
   const handoff = raw.includes(HANDOFF_SENTINEL)
-  const text = raw.split(HANDOFF_SENTINEL).join('').split(BATCH_DATE_SENTINEL).join('').trim()
-  return { text, handoff, usage, ...(raw.includes(BATCH_DATE_SENTINEL) && { waitsForDate: true }) }
+  const text = raw.split(HANDOFF_SENTINEL).join('').split(BATCH_DATE_SENTINEL).join('').split(PAYMENT_QR_SENTINEL).join('').trim()
+  return {
+    text, handoff, usage,
+    ...(raw.includes(BATCH_DATE_SENTINEL) && { waitsForDate: true }),
+    ...(raw.includes(PAYMENT_QR_SENTINEL) && { sendsQr: true }),
+  }
 }
