@@ -34,7 +34,7 @@ export async function markBought(
   const { data, error } = await db.rpc('update_lead', { p_contact_id: contactId, p_status: 'bought' })
   if (error) throw error
   await removeLeadTags(db, { accountId, contactId, tags: [...SALES_TAGS, 'paid_check'] })
-  await addLeadTags(db, { accountId, userId, contactId, tags: ['student'] })
+  await addLeadTags(db, { accountId, userId, contactId, tags: ['paid', 'student'] })
   return (data as Lead[] | null)?.[0] ?? null
 }
 

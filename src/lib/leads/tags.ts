@@ -5,6 +5,7 @@ import { assignImportedContactTags, resolveImportTagIds } from '@/lib/contacts/r
 export const LEAD_TAGS = {
   take_payment: { name: 'Take payment', color: '#22c55e', when: 'they are ready to pay now: they say they will pay or book a seat, ask how to pay, or gave their name with an email or phone number to join. Only asking the fee is not enough, and not if they say they have paid.' },
   paid_check: { name: 'Paid, check it', color: '#16a34a', when: 'they say they have paid, or sent a transaction ID.' },
+  paid: { name: 'Paid', color: '#15803d', when: null },
   highly_interested: { name: 'Highly interested', color: '#ef4444', when: 'they say they want to join or book, or they ask several serious questions about joining, such as start date, timing, payment and location. One question about the fee is not enough.' },
   needs_person: { name: 'Needs a human reply', color: '#a855f7', when: 'judge this by the LAST customer message only: they ask to talk to a person, are upset or complain, want a refund, say they have paid, are already a student asking about their class, or ask something important the academy could not answer.' },
   call: { name: 'Call this person', color: '#06b6d4', when: null },

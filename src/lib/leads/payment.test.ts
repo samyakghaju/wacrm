@@ -26,7 +26,7 @@ it('marks them bought only if they said they paid', async () => {
   expect(await markBoughtIfConfirmed(db, { ...ARGS, text: 'Payment received' })).toBe(true)
   expect(h.rpc).toHaveBeenCalledWith('update_lead', { p_contact_id: 'c', p_status: 'bought' })
   expect(h.remove.mock.calls[0][1].tags).toEqual(['take_payment', 'highly_interested', 'paid_check'])
-  expect(h.add.mock.calls[0][1].tags).toEqual(['student'])
+  expect(h.add.mock.calls[0][1].tags).toEqual(['paid', 'student'])
   h.rpc.mockClear(); h.has.mockResolvedValue(false)
   expect(await markBoughtIfConfirmed(db, { ...ARGS, text: 'Payment received' })).toBe(false)
   expect(await markBoughtIfConfirmed(db, { ...ARGS, text: null })).toBe(false)
