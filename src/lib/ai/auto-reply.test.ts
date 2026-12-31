@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('./office-hours', () => ({ isOfficeHours: h.isOfficeHours }))
+vi.mock('./office-hours', async (original) => ({ ...(await original<typeof import('./office-hours')>()), isOfficeHours: h.isOfficeHours }))
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
@@ -565,4 +565,21 @@ describe('dispatchInboundToAiReply — waiting for the batch date', () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.tagWaitingForDate).not.toHaveBeenCalled()
   })
+})
+
+it('sends a longer answer as separate messages, in order, using one reply', async () => {
+  vi.clearAllMocks()
+  h.isOfficeHours.mockReturnValue(false)
+  h.state.rpcCalls = []
+  h.state.claim = true
+  h.state.autoResponders = []
+  h.state.latestInbound = []
+  h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: false, ai_reply_count: 0 }
+  h.loadAiConfig.mockResolvedValue(aiConfig())
+  h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'class time?' }])
+  h.retrieveKnowledge.mockResolvedValue([])
+  h.generateReply.mockResolvedValue({ text: 'Online class 6 to 7 pm ho.\n\nJoin garne ho?', handoff: false, usage: null })
+  await dispatchInboundToAiReply(ARGS)
+  expect(h.engineSendText.mock.calls.map((c) => c[0].text)).toEqual(['Online class 6 to 7 pm ho.', 'Join garne ho?'])
+  expect(h.state.rpcCalls).toHaveLength(1)
 })

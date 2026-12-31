@@ -5,11 +5,12 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { closingReply, FILE_REPLY, GREETING_REPLY, smallTalk, VOICE_REPLY } from './handoff'
+import { closingReply, GREETING_REPLY, smallTalk, wordlessReply } from './handoff'
 import { logAiUsage } from './usage'
 import { withoutTeamPromises } from './no-team'
 import { isOfficeHours } from './office-hours'
 import { latestUserMessage } from './query'
+import { splitReply } from './split-reply'
 import {
   engineSendText,
   loadAccountMetaCredentials,
@@ -25,6 +26,8 @@ const t = getT('Handoff')
 /** Trouble that is often over a few seconds later. */
 const PASSING = new Set(['timeout', 'network_error', 'rate_limited', 'overloaded', 'empty_response'])
 const RETRY_AFTER_MS = [5_000, 10_000]
+/** Between the parts of one answer, so WhatsApp shows them in order. */
+const NEXT_PART_AFTER_MS = 1_000
 
 /** The highest limit the settings allow means "keep answering". A far-off stop remains,
  *  so two bots cannot talk to each other for ever. */
@@ -155,14 +158,17 @@ export async function dispatchInboundToAiReply(
       // silent return makes "auto-reply never fires" undiagnosable.
       if (error) console.error('[ai auto-reply] claim_ai_reply_slot failed:', error)
       if (claimed !== true) return false
-      await engineSendText({
-        accountId,
-        userId: configOwnerUserId,
-        conversationId,
-        contactId,
-        text,
-        aiGenerated: true,
-      })
+      for (const [i, part] of splitReply(text).entries()) {
+        if (i) await new Promise((resolve) => setTimeout(resolve, NEXT_PART_AFTER_MS))
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: part,
+          aiGenerated: true,
+        })
+      }
       // Answered, so no longer unread. A newer message counts itself again.
       const { error: readErr } = await db.from('conversations').update({ unread_count: 0 }).eq('id', conversationId)
       if (readErr) console.error('[ai auto-reply] clearing the unread count failed:', readErr.message)
@@ -171,7 +177,7 @@ export async function dispatchInboundToAiReply(
 
     if (args.wordless) {
       if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
-      const ask = args.wordless === 'voice' ? VOICE_REPLY : FILE_REPLY
+      const ask = wordlessReply(args.wordless, messages)
       // Five photos in a row need one answer.
       if (messages.at(-1)?.content !== ask) await claimAndSend(ask)
       // It may be a payment screenshot, which only a person can check.

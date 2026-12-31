@@ -5,6 +5,7 @@ import { assignImportedContactTags, resolveImportTagIds } from '@/lib/contacts/r
 export const LEAD_TAGS = {
   take_payment: { name: 'Take payment', color: '#22c55e' },
   highly_interested: { name: 'Highly interested', color: '#ef4444' },
+  call: { name: 'Call this person', color: '#06b6d4' },
   needs_person: { name: 'Needs a human reply', color: '#a855f7' },
 } as const
 export type LeadTag = keyof typeof LEAD_TAGS

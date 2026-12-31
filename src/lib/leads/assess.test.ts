@@ -39,10 +39,16 @@ describe('callTime', () => {
     expect(npt(callTime(a({ time: '17:00' }), now))).toBe('2026-12-26 17:00')
     expect(npt(callTime(a({ time: '09:00' }), now))).toBe('2026-12-27 09:00')
   })
-  it('"call me" means the next half hour, or the next working morning', () => {
-    expect(npt(callTime(a({ wantsCall: true }), now))).toBe('2026-12-26 14:30')
+  it('"call me" means the next office day, never the same day', () => {
+    expect(npt(callTime(a({ wantsCall: true }), now))).toBe('2026-12-28 11:00')
     expect(npt(callTime(a({ wantsCall: true }), new Date('2026-12-25T15:00:00Z')))).toBe('2026-12-28 11:00')
-    expect(npt(callTime(a({ wantsCall: true }), new Date('2026-12-28T02:00:00Z')))).toBe('2026-12-28 11:00')
+    expect(npt(callTime(a({ wantsCall: true }), new Date('2026-12-28T02:00:00Z')))).toBe('2026-12-29 11:00')
+    expect(npt(callTime(a({ wantsCall: true, date: '2026-12-26', time: '15:00' }), now))).toBe('2026-12-28 15:00')
+    expect(npt(callTime(a({ wantsCall: true, time: '20:00' }), now))).toBe('2026-12-28 11:00')
+    expect(npt(callTime(a({ wantsCall: true, date: '2026-12-30', time: '15:00' }), now))).toBe('2026-12-30 15:00')
+  })
+  it('coming today without a time means soon', () => {
+    expect(npt(callTime(a({ date: '2026-12-26' }), now))).toBe('2026-12-26 14:30')
   })
   it('ignores the past, the far future and nothing at all', () => {
     for (const p of [{ date: '2026-12-20' }, { date: '2029-01-01' }, { date: '2026-12-26', time: '09:00' }, {}]) expect(callTime(a(p), now)).toBeNull()
@@ -87,6 +93,9 @@ describe('assessLead', () => {
     await run()
     expect(h.addTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'a', userId: 'u', contactId: 'c', tags: ['take_payment', 'highly_interested'] })
     expect(h.removeTags).not.toHaveBeenCalled()
+    says({ interest: 'interested', wants_call: true, summary: '', tags: [] })
+    await run()
+    expect(h.addTags.mock.lastCall?.[1].tags).toEqual(['call'])
     says({ interest: 'refused', summary: '', tags: ['take_payment', 'needs_person'] })
     await run()
     expect(h.removeTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'a', contactId: 'c', tags: ['take_payment', 'highly_interested'] })

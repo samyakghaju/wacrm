@@ -18,3 +18,21 @@ export function isOfficeHours(now = new Date()): boolean {
   const day = officeDay(now)
   return !!day && now >= day.opens && now < day.closes
 }
+
+/** `YYYY-MM-DD` of the first office day after today in Nepal. */
+export function nextOfficeDay(now = new Date()): string {
+  const day = new Date(now.getTime() + NEPAL_OFFSET_MS)
+  do day.setUTCDate(day.getUTCDate() + 1)
+  while ([0, 6].includes(day.getUTCDay()))
+  return day.toISOString().slice(0, 10)
+}
+
+/** Tells the AI what day it is, so it can say "tomorrow" or "Monday" and be right. */
+export function officeDayNote(now = new Date()): string {
+  const weekday = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(d)
+  const nepal = new Date(now.getTime() + NEPAL_OFFSET_MS)
+  const next = new Date(nextOfficeDay(now))
+  const isTomorrow = next.getTime() - Date.parse(nepal.toISOString().slice(0, 10)) === 86_400_000
+  return `It is now ${weekday(nepal)}, ${nepal.toISOString().slice(11, 16)}, in Nepal. ` +
+    `The next office day is ${isTomorrow ? 'tomorrow, ' : ''}${weekday(next)}${isTomorrow ? '' : ', not tomorrow'}.`
+}

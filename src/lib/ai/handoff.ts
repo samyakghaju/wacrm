@@ -54,6 +54,26 @@ export const GREETING_REPLY = 'Namaste! 🙏 How can we help you today?'
 /** Sent for a message with no words, which the model cannot see or hear. */
 export const VOICE_REPLY = 'Voice message sunna mildaina hajur 🙏 Text ma lekhnu na.'
 export const FILE_REPLY = 'Yo file herna mildaina hajur 🙏 K ko barema ho, text ma lekhnu na.'
+const VOICE_REPLY_EN = "Sorry, I can't listen to voice messages 🙏 Could you type it?"
+const FILE_REPLY_EN = "Sorry, I can't open this file 🙏 Could you type what it's about?"
+
+const ENGLISH = /^(the|is|are|am|was|what|how|when|where|which|can|could|do|does|you|your|my|want|would|please|for|about|with|and|have|it|this|to|of)$/
+const NEPALI = /^(cha|chha|xa|chaina|xaina|ho|haina|k|ko|ma|mah|lai|malai|garna|garne|garnu|kati|kasari|huncha|hunxa|hajur|mero|tapai|yo|kaha|kahile|ni|na|ra|le|bata|pani|kun|vanne|bhayo)$/
+
+/** Whether the customer writes English, for the ready-made lines. Nepali unless it is clear. */
+export function writesEnglish(messages: ChatMessage[]): boolean {
+  const said = messages.filter((m) => m.role === 'user').slice(-5).map((m) => m.content).join(' ')
+  if (/\p{Script=Devanagari}/u.test(said)) return false
+  const words = said.toLowerCase().split(/[^a-z]+/)
+  const english = words.filter((w) => ENGLISH.test(w)).length
+  return english >= 2 && english > words.filter((w) => NEPALI.test(w)).length
+}
+
+export function wordlessReply(kind: 'voice' | 'file', messages: ChatMessage[]): string {
+  const english = writesEnglish(messages)
+  if (kind === 'voice') return english ? VOICE_REPLY_EN : VOICE_REPLY
+  return english ? FILE_REPLY_EN : FILE_REPLY
+}
 
 /** Whether a message is nothing but a greeting, or nothing but thanks / ok / an emoji. */
 export function smallTalk(message: string | null | undefined): 'greeting' | 'thanks' | null {
@@ -76,6 +96,8 @@ export function smallTalk(message: string | null | undefined): 'greeting' | 'tha
 
 const CLOSING_OK = 'Hus hajur 🙏'
 const CLOSING_THANKS = 'Welcome hajur 😊'
+const CLOSING_OK_EN = 'Okay 🙏'
+const CLOSING_THANKS_EN = "You're welcome 😊"
 
 /**
  * What to say when the customer has only said ok / thanks since our last message:
@@ -87,9 +109,11 @@ export function closingReply(messages: ChatMessage[]): string | null {
   const since = messages.slice(lastOurs + 1)
   if (lastOurs < 0 || !since.length || !since.every((m) => smallTalk(m.content) === 'thanks')) return null
   const ours = messages[lastOurs].content
-  if (ours === CLOSING_OK || ours === CLOSING_THANKS) return ''
+  if ([CLOSING_OK, CLOSING_THANKS, CLOSING_OK_EN, CLOSING_THANKS_EN].includes(ours)) return ''
   const said = since.map((m) => m.content).join(' ')
   // "Huncha" to a question of ours is a yes, not a goodbye.
   if (ours.includes('?') && /\bhun(xa|cha|chha)\b/i.test(said)) return null
-  return /\b(thank|thx|tq|ty|dhanya)/i.test(said) ? CLOSING_THANKS : CLOSING_OK
+  const thanks = /\b(thank|thx|tq|ty|dhanya)/i.test(said)
+  if (writesEnglish(messages)) return thanks ? CLOSING_THANKS_EN : CLOSING_OK_EN
+  return thanks ? CLOSING_THANKS : CLOSING_OK
 }

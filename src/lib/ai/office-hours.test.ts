@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isOfficeHours, officeDay } from './office-hours'
+import { isOfficeHours, nextOfficeDay, officeDay, officeDayNote } from './office-hours'
 
 const at = (nepalTime: string) => isOfficeHours(new Date(`${nepalTime}+05:45`))
 
@@ -25,4 +25,14 @@ it('knows when the office opens and closes that day', () => {
     closes: new Date('2026-12-30T17:00:00+05:45'),
   })
   expect(officeDay(new Date('2027-01-02T12:00:00+05:45'))).toBeNull()
+})
+
+it('names the next office day, skipping the weekend', () => {
+  const thursday = new Date('2026-12-31T21:40:00+05:45')
+  const friday = new Date('2027-01-01T21:40:00+05:45')
+  const sunday = new Date('2027-01-03T09:00:00+05:45')
+  expect([thursday, friday, sunday].map(nextOfficeDay)).toEqual(['2027-01-01', '2027-01-04', '2027-01-04'])
+  expect(officeDayNote(thursday)).toBe('It is now Thursday, 21:40, in Nepal. The next office day is tomorrow, Friday.')
+  expect(officeDayNote(friday)).toBe('It is now Friday, 21:40, in Nepal. The next office day is Monday, not tomorrow.')
+  expect(officeDayNote(sunday)).toContain('tomorrow, Monday')
 })
