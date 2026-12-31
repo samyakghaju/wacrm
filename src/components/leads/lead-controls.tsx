@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { canSendMessages } from "@/lib/auth/roles";
+import { EnrolDialog } from "@/components/leads/enrol-dialog";
+import { canManageMembers, canSendMessages } from "@/lib/auth/roles";
 import { localDay, type Lead } from "@/lib/leads/follow-ups";
 import { createClient } from "@/lib/supabase/client";
 import { LEAD_STATUSES, type LeadStatus } from "@/types";
@@ -25,6 +26,9 @@ export function LeadControls({
   const id = useId();
   const { accountRole } = useAuth();
   const canEdit = accountRole ? canSendMessages(accountRole) : false;
+  // Only an admin confirms that money arrived.
+  const canApprove = accountRole ? canManageMembers(accountRole) : false;
+  const [enrolling, setEnrolling] = useState(false);
   const [saving, setSaving] = useState(false);
   // "Not now" is only saved together with the date the customer gave.
   const [pendingNotNow, setPendingNotNow] = useState(false);
@@ -71,7 +75,9 @@ export function LeadControls({
             value={pendingNotNow ? "not_now" : lead.lead_status}
             onChange={(e) => {
               const status = e.target.value as LeadStatus;
-              if (status === "not_now") {
+              if (status === "bought" && canApprove) {
+                setEnrolling(true);
+              } else if (status === "not_now") {
                 setPendingNotNow(true);
                 setDraft(null);
               } else {
@@ -127,7 +133,26 @@ export function LeadControls({
             {t("contacted")}
           </Button>
         )}
+        {canApprove && lead.lead_status !== "lost" && (
+          <Button size="lg" variant="outline" disabled={saving} onClick={() => setEnrolling(true)}>
+            {t(lead.lead_status === "bought" ? "enrol.open" : "enrol.title")}
+          </Button>
+        )}
       </div>
+      {enrolling && (
+        <EnrolDialog
+          lead={lead}
+          onClose={() => setEnrolling(false)}
+          onSaved={(row) => {
+            setEnrolling(false);
+            onSaved(row);
+          }}
+          onOnlyMark={() => {
+            setEnrolling(false);
+            void save({ p_status: "bought" });
+          }}
+        />
+      )}
     </div>
   );
 }

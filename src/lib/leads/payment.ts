@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Lead } from './follow-ups'
 import { addLeadTags, hasLeadTag, removeLeadTags, SALES_TAGS } from './tags'
 
 const PAYMENT = /\b(payment|paisa|amount|booking|seat|fee)\b/i
@@ -21,11 +22,20 @@ export async function markBoughtIfConfirmed(
   const { accountId, userId, contactId, text } = args
   if (!text || !saysPaymentArrived(text)) return false
   if (!(await hasLeadTag(db, { accountId, contactId, tag: 'paid_check' }))) return false
-  const { error } = await db.rpc('update_lead', { p_contact_id: contactId, p_status: 'bought' })
+  await markBought(db, { accountId, userId, contactId })
+  return true
+}
+
+/** They are a student now: status Bought, and the tags that go with it. Returns the updated lead. */
+export async function markBought(
+  db: SupabaseClient,
+  { accountId, userId, contactId }: { accountId: string; userId: string; contactId: string },
+): Promise<Lead | null> {
+  const { data, error } = await db.rpc('update_lead', { p_contact_id: contactId, p_status: 'bought' })
   if (error) throw error
   await removeLeadTags(db, { accountId, contactId, tags: [...SALES_TAGS, 'paid_check'] })
   await addLeadTags(db, { accountId, userId, contactId, tags: ['student'] })
-  return true
+  return (data as Lead[] | null)?.[0] ?? null
 }
 
 /** A photo or file soon after we talked about paying is probably the payment screenshot. */
