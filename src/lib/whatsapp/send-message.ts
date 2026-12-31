@@ -19,6 +19,7 @@
 // without duplicating ~250 lines of Meta plumbing.
 // ============================================================
 
+import { removeLeadTags } from '@/lib/leads/tags';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
@@ -523,6 +524,13 @@ export async function sendMessageToConversation(
       updated_at: new Date().toISOString(),
     })
     .eq('id', conversationId);
+
+  // A person has answered now. Best-effort.
+  try {
+    await removeLeadTags(supabaseAdmin(), { accountId, contactId: contact.id, tags: ['needs_person'] });
+  } catch (err) {
+    console.error('[send-message] removing the human-reply tag failed:', err);
+  }
 
   // Pause any active Flow run for this contact — the agent stepping in
   // is the strongest "yield, human is here" signal. Best-effort.

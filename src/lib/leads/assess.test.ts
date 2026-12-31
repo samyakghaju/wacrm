@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   reply: '', config: { autoReplyEnabled: true, handoffAgentId: null } as Record<string, unknown> | null,
   contact: {} as Record<string, unknown>, messages: [] as { role: string; content: string }[],
-  hasNote: false, writes: [] as [string, string, unknown][], generate: vi.fn(), push: vi.fn(),
+  hasNote: false, writes: [] as [string, string, unknown][], generate: vi.fn(), push: vi.fn(), addTags: vi.fn(), removeTags: vi.fn(),
 }))
 vi.mock('@/lib/ai/config', () => ({ loadAiConfig: async () => h.config }))
 vi.mock('@/lib/ai/context', () => ({ buildConversationContext: async () => h.messages }))
 vi.mock('@/lib/ai/generate', () => ({ generateReply: h.generate }))
 vi.mock('@/lib/ai/usage', () => ({ logAiUsage: vi.fn() }))
+vi.mock('./tags', async (original) => ({ ...(await original<typeof import('./tags')>()), addLeadTags: h.addTags, removeLeadTags: h.removeTags }))
 vi.mock('@/lib/push/send', () => ({ sendPush: h.push }))
 vi.mock('@/lib/ai/admin-client', () => ({
   supabaseAdmin: () => ({
@@ -26,7 +27,7 @@ import { assessLead, assessmentPrompt, callTime, nextStatus, parseAssessment, ty
 
 // Saturday 26 December 2026, 14:00 in Nepal.
 const now = new Date('2026-12-26T08:15:00Z')
-const a = (p: Partial<Assessment> = {}): Assessment => ({ interest: 'interested', wantsCall: false, date: null, time: null, summary: 'Asked the online fee', ...p })
+const a = (p: Partial<Assessment> = {}): Assessment => ({ interest: 'interested', wantsCall: false, date: null, time: null, summary: 'Asked the online fee', tags: [], ...p })
 const npt = (d: Date | null) => d && new Date(d.getTime() + 345 * 6e4).toISOString().slice(0, 16).replace('T', ' ')
 
 describe('callTime', () => {
@@ -60,7 +61,9 @@ it('changes status carefully', () => {
 
 it('reads the answer, and refuses nonsense', () => {
   expect(parseAssessment('```json\n{"interest":"interested","wants_call":true,"date":"2026-12-28","time":"15:00","summary":"Fee"}\n```'))
-    .toEqual({ interest: 'interested', wantsCall: true, date: '2026-12-28', time: '15:00', summary: 'Fee' })
+    .toEqual({ interest: 'interested', wantsCall: true, date: '2026-12-28', time: '15:00', summary: 'Fee', tags: [] })
+  expect(parseAssessment('{"interest":"interested","tags":["needs_person","vip","take_payment",7]}')?.tags).toEqual(['take_payment', 'needs_person'])
+  expect(parseAssessment('{"interest":"interested","tags":"take_payment"}')?.tags).toEqual([])
   expect(parseAssessment('{"interest":"interested","date":"tomorrow","time":"25:00"}')).toMatchObject({ date: null, time: null, wantsCall: false })
   for (const bad of ['', 'interested', '{"interest":"bought"}', '{oops}']) expect(parseAssessment(bad)).toBeNull()
 })
@@ -76,7 +79,18 @@ describe('assessLead', () => {
     h.config = { autoReplyEnabled: true, handoffAgentId: null }
     h.contact = { name: 'Sita', phone: '977', lead_status: 'contacted', follow_up_agreed_at: null }
     h.messages = [{ role: 'user', content: 'fee kati ho? bholi 3 baje call garnu' }]
-    h.hasNote = false; h.writes = []; h.push.mockReset(); h.generate.mockReset()
+    h.hasNote = false; h.writes = []; h.push.mockReset(); h.generate.mockReset(); h.addTags.mockReset(); h.removeTags.mockReset()
+  })
+
+  it('tags people, and takes the sales tags off somebody who refuses', async () => {
+    says({ interest: 'interested', summary: '', tags: ['take_payment', 'highly_interested'] })
+    await run()
+    expect(h.addTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'a', userId: 'u', contactId: 'c', tags: ['take_payment', 'highly_interested'] })
+    expect(h.removeTags).not.toHaveBeenCalled()
+    says({ interest: 'refused', summary: '', tags: ['take_payment', 'needs_person'] })
+    await run()
+    expect(h.removeTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'a', contactId: 'c', tags: ['take_payment', 'highly_interested'] })
+    expect(h.addTags.mock.lastCall?.[1].tags).toEqual(['needs_person'])
   })
 
   it('marks, dates, notes and alerts', async () => {
