@@ -26,6 +26,7 @@ import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { assessLead } from '@/lib/leads/assess'
+import { removeLeadTags } from '@/lib/leads/tags'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -128,6 +129,13 @@ interface MetaError {
   href?: string
 }
 
+/** Like an inbound message, but the customer is in `to`. */
+interface MessageEcho extends Omit<WhatsAppMessage, 'from' | 'from_user_id' | 'from_parent_user_id'> {
+  to?: string
+  to_user_id?: string
+  to_parent_user_id?: string
+}
+
 interface WhatsAppWebhookEntry {
   id: string
   changes: Array<{
@@ -145,6 +153,8 @@ interface WhatsAppWebhookEntry {
         parent_user_id?: string
       }>
       messages?: WhatsAppMessage[]
+      /** Only on `smb_message_echoes`: what we sent from the WhatsApp Business app. */
+      message_echoes?: MessageEcho[]
       statuses?: Array<{
         id: string
         status: string
@@ -350,6 +360,13 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
 
       const value = change.value
 
+      if (change.field === 'smb_message_echoes') {
+        for (const echo of value.message_echoes ?? []) {
+          await saveAppReply(echo, value.metadata?.phone_number_id)
+        }
+        continue
+      }
+
       // Handle status updates
       if (value.statuses) {
         const statusAccountId = await resolveAccountForPhoneNumber(
@@ -427,6 +444,79 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       }
     }
   }
+}
+
+const APP_REPLY_TYPES = new Set(['text', 'image', 'video', 'document', 'audio', 'sticker', 'location'])
+
+/**
+ * A reply somebody typed in the WhatsApp Business app instead of here. Saved like a
+ * person's reply, so the chat stops waiting and the AI knows what was said.
+ * Only for people already in the CRM: the phone may also hold private chats.
+ */
+async function saveAppReply(echo: MessageEcho, phoneNumberId: string | undefined) {
+  // Edits, deletions and reactions are not new replies.
+  if (!phoneNumberId || !APP_REPLY_TYPES.has(echo.type)) return
+  const db = supabaseAdmin()
+  const { data: configs, error: configError } = await db
+    .from('whatsapp_config')
+    .select('*')
+    .eq('phone_number_id', phoneNumberId)
+  if (configError || configs?.length !== 1) {
+    console.error('[webhook] app reply: no single config for', phoneNumberId, configError?.message ?? '')
+    return
+  }
+  const config = configs[0]
+  const accountId: string = config.account_id
+
+  let contact = echo.to_user_id ? await findContactByWaUserId(accountId, echo.to_user_id) : null
+  if (!contact && echo.to) contact = await findExistingContact(db, accountId, echo.to)
+  if (!contact) return
+  const conv = await findOrCreateConversation(accountId, config.user_id, contact.id)
+  if (!conv) return
+
+  const { contentText, mediaUrl, mediaType } = await parseMessageContent(
+    echo,
+    decrypt(config.access_token),
+    config.mirror_inbound_media !== false ? { accountId } : null
+  )
+  const sentAt = metaTimestampToIso(echo.timestamp) ?? new Date().toISOString()
+  const { data: inserted, error } = await db
+    .from('messages')
+    .upsert(
+      {
+        conversation_id: conv.conversation.id,
+        sender_type: 'agent',
+        content_type: echo.type === 'sticker' ? 'image' : echo.type,
+        content_text: contentText,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        message_id: echo.id,
+        status: 'sent',
+        created_at: sentAt,
+      },
+      { onConflict: 'conversation_id,message_id', ignoreDuplicates: true }
+    )
+    .select('id')
+  if (error) {
+    console.error('[webhook] saving an app reply failed:', error.message)
+    return
+  }
+  if (!inserted?.length) return // Meta sent it twice
+
+  const { error: convError } = await db
+    .from('conversations')
+    .update({
+      last_message_text: contentText || `[${echo.type}]`,
+      last_message_at: sentAt,
+      updated_at: new Date().toISOString(),
+      // Whoever answered has read the chat.
+      unread_count: 0,
+    })
+    .eq('id', conv.conversation.id)
+  if (convError) console.error('[webhook] updating the chat after an app reply failed:', convError.message)
+  await removeLeadTags(db, { accountId, contactId: contact.id, tags: ['needs_person'] }).catch((err) =>
+    console.error('[webhook] removing the human-reply tag failed:', err)
+  )
 }
 
 async function handleStatusUpdate(

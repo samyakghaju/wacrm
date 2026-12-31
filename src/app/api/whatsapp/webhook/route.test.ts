@@ -9,7 +9,9 @@ const h = vi.hoisted(() => ({
   dispatchWebhookEvent: vi.fn(),
   applyMessageStatus: vi.fn(),
   sendPush: vi.fn(),
+  removeLeadTags: vi.fn(async () => {}),
   state: {
+    conversationUpdates: [] as Record<string, unknown>[],
     // Result the message upsert's .select() resolves to. A genuine insert
     // returns the row; a replayed delivery conflicts and returns [].
     messageUpsertResult: [{ id: 'msg-1' }] as { id: string }[],
@@ -95,8 +97,12 @@ vi.mock('@supabase/supabase-js', () => ({
                 }),
               }),
             }),
-            update: () => ({
+            update: (patch: Record<string, unknown>) => ({
               eq: () => ({
+                then: (ok: (r: unknown) => unknown) => {
+                  h.state.conversationUpdates.push(patch)
+                  return ok({ error: null })
+                },
                 is: () => ({
                   select: () => {
                     h.state.firstInboundClaims++
@@ -271,6 +277,7 @@ vi.mock('@/lib/flows/engine', () => ({
   dispatchInboundToFlows: h.dispatchInboundToFlows,
 }))
 vi.mock('@/lib/leads/assess', () => ({ assessLead: vi.fn() }))
+vi.mock('@/lib/leads/tags', () => ({ removeLeadTags: h.removeLeadTags }))
 vi.mock('@/lib/ai/auto-reply', () => ({
   dispatchInboundToAiReply: h.dispatchInboundToAiReply,
 }))
@@ -373,6 +380,7 @@ beforeEach(() => {
   h.state.replyContextParent = null
   h.state.conversation = { id: 'conv-1', unread_count: 0, account_id: 'acc-1' }
   h.state.upsertCalls = []
+  h.state.conversationUpdates = []
   h.state.rpcCalls = []
   h.state.afterCallbacks = []
   h.state.automationStarted = 0
@@ -1258,5 +1266,38 @@ describe('inbound webhook: lead tracking', () => {
     h.state.messageUpsertResult = []
     await runWebhook(FROM_AD)
     expect(h.sendPush).not.toHaveBeenCalled()
+  })
+})
+
+describe('replies typed in the WhatsApp Business app', () => {
+  const ECHO = { id: 'wamid.ECHO', from: '9779800000000', to: '15551230000', to_user_id: 'US.1', timestamp: '1700000000', type: 'text', text: { body: 'Office aaunu na' } }
+  const run = async (echo: Record<string, unknown>) => {
+    const value = { metadata: { phone_number_id: 'pn-1' }, contacts: [{ wa_id: '15551230000' }], message_echoes: [echo] }
+    await POST(signedPost(JSON.stringify({ entry: [{ changes: [{ field: 'smb_message_echoes', value }] }] })))
+    for (const cb of h.state.afterCallbacks) await cb()
+  }
+
+  it('are saved as a reply from a person, and nothing answers them', async () => {
+    await run(ECHO)
+    expect(h.state.upsertCalls[0].row).toMatchObject({
+      conversation_id: 'conv-1', sender_type: 'agent', content_text: 'Office aaunu na', message_id: 'wamid.ECHO', created_at: '2023-11-14T22:13:20.000Z',
+    })
+    expect(h.state.conversationUpdates).toEqual([expect.objectContaining({ unread_count: 0, last_message_text: 'Office aaunu na' })])
+    expect(h.removeLeadTags).toHaveBeenCalledWith(expect.anything(), { accountId: 'acc-1', contactId: 'contact-1', tags: ['needs_person'] })
+    for (const f of [h.dispatchInboundToAiReply, h.dispatchInboundToFlows, h.runAutomationsForTrigger, h.sendPush]) expect(f).not.toHaveBeenCalled()
+  })
+
+  it('ignores a repeat, an edit, and somebody who is not in the CRM', async () => {
+    h.state.messageUpsertResult = []
+    await run(ECHO)
+    expect(h.state.conversationUpdates).toEqual([])
+    h.state.upsertCalls = []
+    h.state.afterCallbacks = []
+    await run({ ...ECHO, type: 'edit' })
+    h.state.afterCallbacks = []
+    mockFindExistingContact.mockResolvedValue(null)
+    await run(ECHO)
+    expect(h.state.upsertCalls).toEqual([])
+    expect(h.state.contactInserts).toEqual([])
   })
 })
