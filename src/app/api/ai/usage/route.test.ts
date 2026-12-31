@@ -4,6 +4,8 @@ const h = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   since: null as string | null,
   ranges: [] as [number, number][],
+  counts: { customer: 9, ai: 5, agent: 2, auto: 1 } as Record<string, number>,
+  countError: null as null | { message: string },
 }))
 
 vi.mock('next/server', () => ({
@@ -21,7 +23,20 @@ vi.mock('@/lib/auth/account', () => ({
     userId: 'user-1',
     role: 'admin',
     supabase: {
-      from: () => {
+      from: (table: string) => {
+        if (table === 'messages') {
+          const seen: Record<string, unknown> = {}
+          const q: Record<string, unknown> = {
+            eq: (column: string, value: unknown) => { seen[column] = value; return q },
+            then: (done: (r: unknown) => unknown) => {
+              const kind = seen.sender_type === 'bot' ? (seen.ai_generated ? 'ai' : 'auto') : String(seen.sender_type)
+              const count = seen['conversations.account_id'] === 'acc-1' ? h.counts[kind] : null
+              return Promise.resolve({ count, error: h.countError }).then(done)
+            },
+          }
+          for (const name of ['select', 'gte', 'neq']) q[name] = () => q
+          return q
+        }
         const chain = {
           select: () => chain,
           eq: () => chain,
@@ -46,6 +61,7 @@ vi.mock('@/lib/auth/account', () => ({
 import { GET } from './route'
 
 type UsageBody = {
+  messages: { today: object; window: object } | null
   free: { resets_at: string; models: { used: number; limit: number }[] } | null
   truncated: boolean
   time_zone: string
@@ -118,6 +134,17 @@ describe('GET /api/ai/usage', () => {
     const res = await get('days=1')
     expect(res.body.truncated).toBe(true)
     expect(res.body.totals.calls).toBe(10_000)
+  })
+
+  it('counts what customers, the AI, people and automations sent', async () => {
+    const counts = { customers: 9, ai: 5, people: 2, automatic: 1 }
+    expect((await get('days=7')).body.messages).toEqual({ today: counts, window: counts })
+    h.countError = { message: 'down' }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await get('days=7')
+    h.countError = null
+    expect(res.status).toBe(200)
+    expect(res.body.messages).toBeNull()
   })
 
   it('counts the free calls used since midnight in California', async () => {

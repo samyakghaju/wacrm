@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { GEMINI_FREE_CALLS, GEMINI_TIME_ZONE } from '@/lib/ai/gemini'
 import { resolveTimeZone, zonedDayKey, zonedDayStart, zonedLastNDayKeys } from '@/lib/ai/usage-days'
@@ -23,6 +24,30 @@ interface UsageRow {
   prompt_tokens: number
   completion_tokens: number
   total_tokens: number
+}
+
+/** How many messages customers, the AI, people and automations sent since then. Null if it cannot tell. */
+async function countMessages(db: SupabaseClient, accountId: string, since: Date) {
+  const base = () =>
+    db
+      .from('messages')
+      .select('id, conversations!inner(account_id)', { count: 'exact', head: true })
+      .eq('conversations.account_id', accountId)
+      .gte('created_at', since.toISOString())
+  const sent = () => base().neq('status', 'failed')
+  const results = await Promise.all([
+    base().eq('sender_type', 'customer'),
+    sent().eq('sender_type', 'bot').eq('ai_generated', true),
+    sent().eq('sender_type', 'agent'),
+    sent().eq('sender_type', 'bot').eq('ai_generated', false),
+  ])
+  const failed = results.find((r) => r.error)
+  if (failed) {
+    console.error('[ai/usage GET] counting messages failed:', failed.error)
+    return null
+  }
+  const [customers, ai, people, automatic] = results.map((r) => r.count ?? 0)
+  return { customers, ai, people, automatic }
 }
 
 /**
@@ -139,8 +164,14 @@ export async function GET(request: Request) {
         }
       : null
 
+    const [messagesToday, messagesInWindow] = await Promise.all([
+      countMessages(supabase, accountId, zonedDayStart(dayKeys[dayKeys.length - 1], timeZone)),
+      countMessages(supabase, accountId, since),
+    ])
+
     return NextResponse.json({
       free,
+      messages: messagesToday && messagesInWindow && { today: messagesToday, window: messagesInWindow },
       window_days: days,
       time_zone: timeZone,
       truncated,

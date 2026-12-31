@@ -2431,6 +2431,12 @@
       "callsUsed": "{used} de {limit} chamadas de IA gratuitas usadas",
       "modelLeft": "{used} de {limit} usadas, restam {left}",
       "freeHint": "Reinicia às {time}. É uma estimativa: cada mensagem de cliente usa cerca de duas chamadas de IA, e as chamadas que falham não são contadas aqui.",
+      "messagesToday": "Mensagens de hoje",
+      "fromCustomers": "De clientes",
+      "fromAi": "Enviadas pela IA",
+      "fromPeople": "Enviadas por uma pessoa",
+      "fromAutomations": "Acompanhamentos automáticos",
+      "inWindow": "{count} em {days} dias",
       "partialWindow": "Exibindo uma janela parcial — o uso é alto o suficiente para que apenas os registros mais recentes sejam resumidos aqui."
     }
   },

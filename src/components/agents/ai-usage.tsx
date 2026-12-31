@@ -25,7 +25,10 @@ import { BarChart } from '@/components/tremor/bar-chart';
 import { formatCompactNumber } from '@/lib/currency';
 import { parseISO } from 'date-fns';
 
+type MessageCounts = Record<'customers' | 'ai' | 'people' | 'automatic', number>;
+
 interface UsageResponse {
+  messages: { today: MessageCounts; window: MessageCounts } | null;
   free: { resets_at: string; models: { model: string; limit: number; used: number }[] } | null;
   window_days: number;
   truncated: boolean;
@@ -155,6 +158,7 @@ export function AiUsageCard() {
         ) : (
           <>
             {data.free && <FreeToday free={data.free} />}
+            {data.messages && <MessagesSent messages={data.messages} days={data.window_days} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label={t('totalTokens')} value={formatCompactNumber(data.totals.total_tokens)} />
               <Stat label={t('llmCalls')} value={String(data.totals.calls)} />
@@ -265,13 +269,33 @@ function FreeToday({ free }: { free: NonNullable<UsageResponse['free']> }) {
   );
 }
 
+function MessagesSent({ messages, days }: { messages: NonNullable<UsageResponse['messages']>; days: number }) {
+  const t = useTranslations('Agents.usage');
+  const stat = (key: keyof MessageCounts, label: string) => (
+    <Stat label={label} value={String(messages.today[key])} note={t('inWindow', { count: messages.window[key], days })} />
+  );
+  return (
+    <div>
+      <p className="mb-2 text-xs font-medium text-muted-foreground">{t('messagesToday')}</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stat('customers', t('fromCustomers'))}
+        {stat('ai', t('fromAi'))}
+        {stat('people', t('fromPeople'))}
+        {stat('automatic', t('fromAutomations'))}
+      </div>
+    </div>
+  );
+}
+
 function Stat({
   label,
   value,
+  note,
   icon: Icon,
 }: {
   label: string;
   value: string;
+  note?: string;
   icon?: typeof Bot;
 }) {
   return (
@@ -283,6 +307,7 @@ function Stat({
       <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
         {value}
       </p>
+      {note && <p className="text-xs tabular-nums text-muted-foreground">{note}</p>}
     </div>
   );
 }
