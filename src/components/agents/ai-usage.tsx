@@ -24,11 +24,10 @@ import { Skeleton } from '@/components/dashboard/skeleton';
 import { BarChart } from '@/components/tremor/bar-chart';
 import { formatCompactNumber } from '@/lib/currency';
 import { parseISO } from 'date-fns';
-
-type MessageCounts = Record<'customers' | 'ai' | 'people' | 'automatic', number>;
+import { dayKey, UsageDay } from './usage-day';
+import { Stat } from './usage-stat';
 
 interface UsageResponse {
-  messages: { today: MessageCounts; window: MessageCounts } | null;
   free: { resets_at: string; models: { model: string; limit: number; used: number }[] } | null;
   window_days: number;
   truncated: boolean;
@@ -65,6 +64,8 @@ export function AiUsageCard() {
   const canView = accountRole ? canEditSettings(accountRole) : false;
 
   const [days, setDays] = useState<number>(30);
+  const [day, setDay] = useState(() => dayKey(new Date()));
+  const dayRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<UsageResponse | null>(null);
   const loadedRef = useRef<string | null>(null);
@@ -110,6 +111,7 @@ export function AiUsageCard() {
   const tokensLabel = t('tokens');
   const chartData =
     data?.daily.map((d) => ({
+      date: d.date,
       day: parseISO(d.date).toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
       [tokensLabel]: d.tokens,
     })) ?? [];
@@ -145,6 +147,10 @@ export function AiUsageCard() {
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
+        {!loading && data?.free && <FreeToday free={data.free} />}
+        <div ref={dayRef} className="scroll-mt-4">
+          <UsageDay date={day} onDate={setDay} />
+        </div>
         {loading || !data ? (
           <Skeleton className="h-[220px] w-full" />
         ) : !hasSpend ? (
@@ -157,8 +163,6 @@ export function AiUsageCard() {
           </div>
         ) : (
           <>
-            {data.free && <FreeToday free={data.free} />}
-            {data.messages && <MessagesSent messages={data.messages} days={data.window_days} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label={t('totalTokens')} value={formatCompactNumber(data.totals.total_tokens)} />
               <Stat label={t('llmCalls')} value={String(data.totals.calls)} />
@@ -176,7 +180,7 @@ export function AiUsageCard() {
 
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">
-                {t('tokensPerDay')}
+                {t('tokensPerDay')} · {t('day.clickHint')}
               </p>
               <BarChart
                 data={chartData}
@@ -187,6 +191,11 @@ export function AiUsageCard() {
                 showLegend={false}
                 yAxisWidth={48}
                 className="h-[200px]"
+                onValueChange={(v) => {
+                  if (typeof v?.date !== 'string') return;
+                  setDay(v.date);
+                  dayRef.current?.scrollIntoView({ block: 'start' });
+                }}
               />
             </div>
 
@@ -269,45 +278,3 @@ function FreeToday({ free }: { free: NonNullable<UsageResponse['free']> }) {
   );
 }
 
-function MessagesSent({ messages, days }: { messages: NonNullable<UsageResponse['messages']>; days: number }) {
-  const t = useTranslations('Agents.usage');
-  const stat = (key: keyof MessageCounts, label: string) => (
-    <Stat label={label} value={String(messages.today[key])} note={t('inWindow', { count: messages.window[key], days })} />
-  );
-  return (
-    <div>
-      <p className="mb-2 text-xs font-medium text-muted-foreground">{t('messagesToday')}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stat('customers', t('fromCustomers'))}
-        {stat('ai', t('fromAi'))}
-        {stat('people', t('fromPeople'))}
-        {stat('automatic', t('fromAutomations'))}
-      </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  note,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  icon?: typeof Bot;
-}) {
-  return (
-    <div className="rounded-md border border-border p-3">
-      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-        {Icon && <Icon className="h-3 w-3" />}
-        {label}
-      </p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-        {value}
-      </p>
-      {note && <p className="text-xs tabular-nums text-muted-foreground">{note}</p>}
-    </div>
-  );
-}
