@@ -125,7 +125,7 @@ export function UsageDay({ date, onDate }: { date: string; onDate: (date: string
             ? t('today')
             : parseISO(date).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {date !== today && (
             <Button variant="outline" onClick={() => onDate(today)}>{t('today')}</Button>
           )}
@@ -135,7 +135,7 @@ export function UsageDay({ date, onDate }: { date: string; onDate: (date: string
           <Input
             type="date"
             aria-label={t('pick')}
-            className="w-40"
+            className="w-40 min-w-0 shrink"
             max={today}
             value={date}
             onChange={(e) => e.target.value && e.target.value <= today && onDate(e.target.value)}
